@@ -16,6 +16,7 @@ from mlib.env import ROOT_NAMES, default_env_files, find_api_key, find_value
 from mlib import opener, watchlist
 from mlib.library import Cache, load_overrides, merge_same_show, resolve_all, resolve_shows
 from mlib.probe import read_sizes
+from mlib.progress import Status
 from mlib.render import render_page
 from mlib.scan import build_sections, scan_videos
 from mlib.series import classify
@@ -107,36 +108,50 @@ def main(argv: list[str] | None = None, fetch: Fetch = http_get,
         return _fail("no TMDb API key. Put TMDB_API_KEY=... in a .env file, set the TMDB_API_KEY "
                      "environment variable, or pass --api-key.")
     client = TmdbClient(api_key, fetch, sleep)
-    try:
-        client.search("Heat", 1995)
-    except TmdbAuthError as e:
-        return _fail(f"{e}. Check the key at https://www.themoviedb.org/settings/api")
-    except TmdbUnavailable as e:
-        print(f"warning: TMDb unreachable ({e}); using cached data only where available")
+    with Status() as status:
+        status.set("Connecting to TMDb")
+        try:
+            client.search("Heat", 1995)
+        except TmdbAuthError as e:
+            status.stop()
+            return _fail(f"{e}. Check the key at https://www.themoviedb.org/settings/api")
+        except TmdbUnavailable as e:
+            status.log(f"warning: TMDb unreachable ({e}); using cached data only where available")
 
-    files = []
-    for r in roots:
-        found = scan_videos(r)
-        print(f"Found {len(found)} video files under {r}")
-        files += found
-    movies, shows = classify(files, overrides)
-    if shows:
-        print(f"{len(movies)} movies and {len(shows)} series "
-              f"({sum(len(sh.episodes) for sh in shows)} episode files)")
-    cache = Cache(out.parent / "library_cache")
-    try:
-        # With a drive missing, keep its cache entries so they aren't looked up again later.
-        infos = resolve_all(movies, client, cache, overrides, args.refresh, prune=not missing)
-        show_infos = resolve_shows(shows, client, cache, overrides, args.refresh, prune=not missing)
-    except TmdbAuthError as e:
-        return _fail(str(e))
-    shows = merge_same_show(shows, show_infos)
+        files = []
+        for r in roots:
+            status.set(f"Scanning {r}")
+            found = scan_videos(r, log=status.log,
+                                progress=lambda n, r=r: status.update(f"Scanning {r}: {n} video files"))
+            status.log(f"Found {len(found)} video files under {r}")
+            files += found
+        movies, shows = classify(files, overrides)
+        if shows:
+            status.log(f"{len(movies)} movies and {len(shows)} series "
+                       f"({sum(len(sh.episodes) for sh in shows)} episode files)")
+        cache = Cache(out.parent / "library_cache")
+        try:
+            # With a drive missing, keep its cache entries so they aren't looked up again later.
+            status.set("Looking up movies")
+            infos = resolve_all(movies, client, cache, overrides, args.refresh, log=status.log,
+                                prune=not missing, progress=lambda i, n: status.update(f"Looking up movies {i}/{n}"))
+            status.set("Looking up series")
+            show_infos = resolve_shows(shows, client, cache, overrides, args.refresh, log=status.log,
+                                       prune=not missing,
+                                       progress=lambda i, n: status.update(f"Looking up series {i}/{n}"))
+        except TmdbAuthError as e:
+            status.stop()
+            return _fail(str(e))
+        shows = merge_same_show(shows, show_infos)
 
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sizes = read_sizes(movies, cache.cache_dir, prune=not missing)
-    html = render_page(build_sections(movies), infos, roots, datetime.now(), shows, show_infos, sizes)
-    out.write_text(html, encoding="utf-8")
-    watchlist.write_script(out.parent, watchlist.load(out.parent))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        status.set("Reading picture sizes")
+        sizes = read_sizes(movies, cache.cache_dir, prune=not missing, log=status.log,
+                           progress=lambda i, n: status.update(f"Reading picture sizes {i}/{n}"))
+        status.set("Writing page")
+        html = render_page(build_sections(movies), infos, roots, datetime.now(), shows, show_infos, sizes)
+        out.write_text(html, encoding="utf-8")
+        watchlist.write_script(out.parent, watchlist.load(out.parent))
     unmatched = sum(1 for v in movies if infos.get(v.rel) is None)
     unmatched_shows = sum(1 for sh in shows if show_infos.get(sh.key) is None)
     series = f"; {len(shows)} series, {unmatched_shows} not matched" if shows else ""

@@ -102,12 +102,15 @@ class _Item:
 
 
 def _resolve(items: list[_Item], client: TmdbClient, cache: Cache, refresh: bool,
-             log: Callable[[str], None]) -> dict[str, MovieInfo | None]:
+             log: Callable[[str], None],
+             progress: Callable[[int, int], None] | None = None) -> dict[str, MovieInfo | None]:
     poster_dir = cache.cache_dir / "posters"
     results: dict[str, MovieInfo | None] = {}
     new = 0
     total = len(items)
     for i, it in enumerate(items, 1):
+        if progress:
+            progress(i, total)
         entry = None if refresh else cache.get(it.key)
         if entry is not None and (bool(entry.get("override")) != it.has_ov
                                   or (it.has_ov and entry.get("tmdb_id") != it.ov)):
@@ -185,7 +188,8 @@ def _resolve(items: list[_Item], client: TmdbClient, cache: Cache, refresh: bool
 
 def resolve_all(files: list[VideoFile], client: TmdbClient, cache: Cache,
                 overrides: dict[str, int | None], refresh: bool,
-                log: Callable[[str], None] = print, prune: bool = True) -> dict[str, MovieInfo | None]:
+                log: Callable[[str], None] = print, prune: bool = True,
+                progress: Callable[[int, int], None] | None = None) -> dict[str, MovieInfo | None]:
     """Look up every movie file (cache first). `prune=False` keeps cache entries for files
     not in `files`, e.g. while one of several scanned drives is unplugged."""
     items = []
@@ -197,7 +201,7 @@ def resolve_all(files: list[VideoFile], client: TmdbClient, cache: Cache,
                            lambda v=v: lookup(parse_filename(v.path.stem, v.path.parent.name), client),
                            client.details))
     try:
-        return _resolve(items, client, cache, refresh, log)
+        return _resolve(items, client, cache, refresh, log, progress)
     finally:
         if prune:
             keep = {f.rel for f in files}
@@ -221,7 +225,8 @@ def show_override(show: Show, overrides: dict[str, int | None]) -> tuple[bool, i
 
 def resolve_shows(shows: list[Show], client: TmdbClient, cache: Cache,
                   overrides: dict[str, int | None], refresh: bool,
-                  log: Callable[[str], None] = print, prune: bool = True) -> dict[str, MovieInfo | None]:
+                  log: Callable[[str], None] = print, prune: bool = True,
+                  progress: Callable[[int, int], None] | None = None) -> dict[str, MovieInfo | None]:
     """Look up every show once (cache key "tv::<show key>"); returns show key -> info."""
     items = []
     for s in shows:
@@ -230,7 +235,7 @@ def resolve_shows(shows: list[Show], client: TmdbClient, cache: Cache,
                            lambda s=s: lookup_tv(ParsedName([s.name], s.year), client),
                            client.tv_details))
     try:
-        found = _resolve(items, client, cache, refresh, log)
+        found = _resolve(items, client, cache, refresh, log, progress)
     finally:
         if prune:
             keep = {SHOW_PREFIX + s.key for s in shows}

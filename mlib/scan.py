@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from typing import Callable
 
 VIDEO_EXTS = frozenset({".mkv", ".mp4", ".avi", ".mov", ".wmv", ".m4v", ".mpg", ".mpeg",
                         ".ts", ".m2ts", ".webm", ".flv", ".vob"})
@@ -37,7 +38,9 @@ class Section:
     groups: list[Group] = field(default_factory=list)
 
 
-def scan_videos(root: Path) -> list[VideoFile]:
+def scan_videos(root: Path, log: Callable[[str], None] = print,
+                progress: Callable[[int], None] | None = None) -> list[VideoFile]:
+    """`progress(n)` is called with the number of video files found so far, once per folder."""
     root = Path(root).resolve()
     found: list[VideoFile] = []
     for dirpath, dirnames, filenames in os.walk(root):
@@ -49,9 +52,11 @@ def scan_videos(root: Path) -> list[VideoFile]:
             try:
                 st = p.stat()
             except OSError as e:
-                print(f"warning: skipping unreadable file {p} ({e})")
+                log(f"warning: skipping unreadable file {p} ({e})")
                 continue
             found.append(VideoFile(p, p.relative_to(root).as_posix(), st.st_mtime, st.st_size))
+        if progress:
+            progress(len(found))
     found.sort(key=lambda v: v.rel.lower())
     return found
 

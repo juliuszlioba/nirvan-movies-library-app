@@ -223,7 +223,8 @@ def quality(size: Size) -> str:
 
 
 def read_sizes(files: list[VideoFile], cache_dir: Path, prune: bool = True,
-               log: Callable[[str], None] = print) -> dict[str, Size | None]:
+               log: Callable[[str], None] = print,
+               progress: Callable[[int, int], None] | None = None) -> dict[str, Size | None]:
     """Picture size of each file, keyed by str(path). Unchanged files come from the cache."""
     path = Path(cache_dir) / "media.json"
     try:
@@ -235,7 +236,9 @@ def read_sizes(files: list[VideoFile], cache_dir: Path, prune: bool = True,
     out: dict[str, Size | None] = {}
     fresh = {} if prune else dict(cached)
     new = 0
-    for v in files:
+    for i, v in enumerate(files, 1):
+        if progress:
+            progress(i, len(files))
         key = str(v.path)
         stamp = [v.size, int(v.mtime)]
         entry = cached.get(key)
