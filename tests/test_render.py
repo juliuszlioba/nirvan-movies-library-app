@@ -35,7 +35,7 @@ class RenderTest(unittest.TestCase):
         out = page([(f, heat())])
         card = re.search(r'<article class="card".*?</article>', out).group(0)
         self.assertIn('src="library_cache/posters/949.jpg"', card)
-        self.assertIn('loading="lazy"', card)
+        self.assertIn('loading="eager"', card)  # first posters load at once
         self.assertIn("<h4>Heat</h4>", card)
         self.assertIn('<p class="yr">1995</p>', card)
         self.assertIn('aria-label="Heat (1995), details"', card)
@@ -50,7 +50,7 @@ class RenderTest(unittest.TestCase):
         self.assertIn("<h4>Obscure Thing (1971) Someone, A</h4>", card)  # file name only
         self.assertNotIn("<img", card)
         self.assertNotIn("data-imdb", card)
-        self.assertIn("Not identified", card)
+        self.assertIn("Not Identified", card)
         self.assertIn(escape(link(f.path)), card)
         self.assertIn('href="#unmatched"', out)
 
@@ -99,7 +99,7 @@ class RenderTest(unittest.TestCase):
         sections = [Section("A", [Group("", [a])]), Section("B", [Group("", [c]), Group("B [1980's]", [b])])]
         out = render_page(sections, {}, ROOT, GEN)
         side = re.search(r'<aside class="side".*?</aside>', out, re.S).group(0)
-        self.assertIn('</svg>All films <span>3</span></a>', side)
+        self.assertIn('</svg>All Films <span>3</span></a>', side)
         self.assertIn('<a href="#recent">', side)
         self.assertIn('<a href="#sec-1">A <span>1</span></a>', side)
         self.assertIn('<a href="#sec-2">B <span>2</span></a><ul><li>'
@@ -116,7 +116,7 @@ class RenderTest(unittest.TestCase):
         out = render_page([Section("[To-Be-Watched List]", [Group("", [a])]), Section("Drama", [Group("", [b])])],
                           {}, ROOT, GEN)
         side = re.search(r'<aside class="side".*?</aside>', out, re.S).group(0)
-        library, genres = side.split("<h6>Browse</h6>")
+        library, genres = side.split("<h2 class=\"sh\">Browse</h2>")
         self.assertIn('<a href="#watch"><svg class="ico"', library)
         self.assertIn('</svg>To-Be-Watched List <span>1</span></a>', library)
         self.assertNotIn("To-Be-Watched", genres)
@@ -145,7 +145,7 @@ class RenderTest(unittest.TestCase):
                     (vf("A/d.mp4"), heat(year=1979, genres=["Drama"]))])
         drama = re.search(r'data-genre="Drama">Drama <span>4</span></a><ul>(.*?)</ul>', out).group(1)
         self.assertEqual(re.findall(r'href="#(g-1-\d+)">([^<]*) <span>(\d+)', drama),
-                         [("g-1-2010", "2010s", "1"), ("g-1-1970", "1970s", "2"), ("g-1-0", "Unknown year", "1")])
+                         [("g-1-2010", "2010s", "1"), ("g-1-1970", "1970s", "2"), ("g-1-0", "Unknown Year", "1")])
 
     def test_no_genres_yet(self):
         out = page([(vf("Crime/Heat (1995).mp4"), heat())])
@@ -161,7 +161,7 @@ class RenderTest(unittest.TestCase):
 
     def test_to_watch_entry_without_folder(self):
         out = page([(vf("Crime/Heat (1995).mp4"), heat())])
-        self.assertIn('</svg>To watch <span>0</span></a>', out)
+        self.assertIn('</svg>To Watch <span>0</span></a>', out)
         self.assertNotIn("data-watch-folder", re.search(r'<article class="card[^>]*>', out).group(0))
 
     def test_short_sidebar_labels(self):
@@ -230,15 +230,15 @@ class SeriesRenderTest(unittest.TestCase):
 
     def test_no_shows_keeps_the_old_page(self):
         out = page([(self.movie, heat())])
-        self.assertNotIn("<h6>Series</h6>", out)
-        self.assertIn('<h1 id="title">All films</h1>', out)
+        self.assertNotIn("<h2 class=\"sh\">Series</h2>", out)
+        self.assertIn('<h1 id="title">All Films</h1>', out)
         self.assertIn('NOUN=["film","films"]', out)
 
     def test_series_shelf_and_sidebar(self):
         out = self.render()
         self.assertIn('<section class="section" id="sec-2"><h2>Series <span>2</span></h2>', out)
-        self.assertIn('<h6>Series</h6><ul><li><a href="#sec-2">All series <span>2</span></a></li></ul>', out)
-        self.assertIn('All titles <span>3</span>', out)
+        self.assertIn('<h2 class="sh">Series</h2><ul><li><a href="#sec-2">All Series <span>2</span></a></li></ul>', out)
+        self.assertIn('All Titles <span>3</span>', out)
         self.assertIn("<b>1</b> movies · <b>2</b> series (4 files) · <b>1</b> not matched", out)
 
     def test_show_card(self):
@@ -261,7 +261,7 @@ class SeriesRenderTest(unittest.TestCase):
     def test_unmatched_show_and_unicode(self):
         card = self.card(self.render(), 'data-kind="tv" data-title="gōst show"')
         self.assertIn('class="card name-only"', card)
-        self.assertIn("Series · not identified", card)
+        self.assertIn("Series · Not Identified", card)
         rows = re.findall(r'<li><a href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span>', card)
         self.assertEqual([t for _, _, t in rows], ["Episode 1", "Episode 2"])
         self.assertEqual(parse(unescape(rows[0][0])), ROOT / "Anime/Gōst Show/Gōst.Show.S01E01.mkv")
