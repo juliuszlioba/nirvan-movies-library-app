@@ -32,16 +32,20 @@ and `build.py` makes a portable copy that needs no Python at all.
 - **TV series.** Episodes (`S01E02`, `1x02`, `Episode 01`, or numbered files like
   `01_Asteroid_Blues.mkv`) are grouped into one card per show on a separate **Series**
   shelf, looked up once on TMDb as a TV show. Its details panel lists the episodes by
-  season; click one to show the file in Explorer. A show spread over several folders
+  season, each with a play link (opens it in your video player) and a **Show in folder**
+  link. A show spread over several folders
   (`Season 1`, `Season 2`…, or differently named downloads) is one card. See
   [How series are recognised](#how-series-are-recognised).
 - **Poster grid.** Each card shows the poster, title and year; the plot appears when
   you hover over the poster. Poster size S, M or L (remembered).
-- **Left sidebar.** *All films*, the to-watch list, *Recently added* (newest 50) and
-  *Not identified*, then one entry per genre with movie counts. Clicking a genre shows
-  only that genre; its decades open underneath and highlight as you scroll, and appear
-  as jump buttons above the grid. On narrow windows the sidebar hides behind **Folders**.
-  Each view has its own address (`library.html#sec-6`), so Back works.
+- **Left sidebar.** Search, then *All titles*, the to-watch list, *Recently added*
+  (newest 50) and *Not identified*, then one entry per genre with movie counts. Clicking
+  a genre shows only that genre; its decades open underneath and highlight as you scroll,
+  and appear as jump buttons above the grid. The sidebar footer shows library totals
+  (movies, series, episode files, not matched) and when the page was last updated. On
+  narrow windows the sidebar hides behind the menu button and search moves to the top bar.
+- **Shareable views.** The address keeps the current view, search, sort and open movie
+  (`library.html#sec-6?q=heat&sort=year`), so Back works and a bookmark reopens the same view.
 - **Browse by folders or genres.** The **Folders / Genres** switch in the sidebar
   (remembered) swaps the folder list for the movies' IMDb-style genres from TMDb (Action,
   Crime, Drama, Sci-Fi…). A movie is listed under each of its genres; movies TMDb couldn't
@@ -63,7 +67,7 @@ and `build.py` makes a portable copy that needs no Python at all.
   (read from the file header for MKV, MP4 and AVI and kept in `library_cache/media.json`). Click its poster to see it full size. ← and → step through the
   movies, Esc closes.
 - **Search and sort.** Search by title or file name (press `/` to start typing).
-  Sort by title, year or newest.
+  Sort by title, year or newest (remembered).
 - **Open folder** shows the movie in Windows Explorer, with the file selected
   (see [Folder links](#folder-links)).
 - **Movies it can't identify** still appear, marked *Not identified*, showing the file
@@ -308,7 +312,6 @@ mlib/
 build_readme.html    user guide copied into build\README.html
 tests/               unit tests (run offline against a fake TMDb)
 docs/                design and implementation plan
-mockups/             design mockups for the shelf layout
 overrides.json       manual match fixes
 watchlist.json       to-watch marks            (created on first mark)
 library.html         generated page            (not in git)
