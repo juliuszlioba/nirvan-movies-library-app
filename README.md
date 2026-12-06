@@ -40,8 +40,15 @@ and `build.py` makes a portable copy that needs no Python at all.
 - **Left sidebar.** *All films*, the to-watch list, *Recently added* (newest 50) and
   *Not identified*, then one entry per genre with movie counts. Clicking a genre shows
   only that genre; its decades open underneath and highlight as you scroll, and appear
-  as jump buttons above the grid. On narrow windows the sidebar hides behind **Genres**.
+  as jump buttons above the grid. On narrow windows the sidebar hides behind **Folders**.
   Each view has its own address (`library.html#sec-6`), so Back works.
+- **Browse by folders or genres.** The **Folders / Genres** switch in the sidebar
+  (remembered) swaps the folder list for the movies' IMDb-style genres from TMDb (Action,
+  Crime, Drama, Sci-Fi…). A movie is listed under each of its genres; movies TMDb couldn't
+  identify have none. Like a folder, a genre opens into its decades (by release year, newest
+  first; *Unknown year* last), shown in the sidebar, as headings in the grid and as jump
+  buttons above it. Genres are kept in `library_cache/cache.json`. A cache made before
+  this feature gets them on the next run: one extra TMDb call per movie, once.
 - **To-watch list.** Click **+ To watch** in the details panel (or press `W`) to put any
   movie on the list; marked posters get an amber bookmark. Movies in the
   `[To-Be-Watched List]` folder are always on it; to take one off, move its file out of

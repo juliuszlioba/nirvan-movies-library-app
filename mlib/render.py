@@ -64,12 +64,18 @@ transition:background .12s,color .12s}
 .side a span{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .side a.on{background:var(--panel);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
 .side a.on span{color:var(--accent)}
-.side .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
-.side .dot.warn{background:var(--warn)}
+.side .ico{width:16px;height:16px;flex:none;color:var(--muted);transition:color .12s}
+.side a:hover .ico,.side a.on .ico{color:var(--text)}
+.side a.on .ico{color:var(--accent)}
 .side ul ul{display:none;margin:2px 0 6px 18px;padding-left:10px;border-left:1px solid var(--line2)}
 .side li.open>ul{display:block}
 .side ul ul a{padding:4px 10px;font-size:12.5px;color:var(--muted)}
 .side ul ul a.on{box-shadow:none;background:transparent;color:var(--accent)}
+.side .browse{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 4px 6px 10px}
+.side .browse h6{margin:0}
+.side li.empty{padding:7px 10px;font-size:12.5px;color:var(--muted)}
+.side .browse .seg button{padding:3px 10px;font-size:12px}
+body[data-browse=genres] .by-folders,body:not([data-browse=genres]) .by-genres{display:none}
 
 main{padding:0 28px 80px;min-width:0}
 .bar{position:sticky;top:var(--top);z-index:10;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 0 14px;
@@ -116,9 +122,10 @@ background:repeating-linear-gradient(135deg,#1a1a1e 0 10px,#1e1e23 10px 20px);wo
 .pic .badge{position:absolute;top:8px;left:8px;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;
 background:var(--warn);color:#1a0d0a}
 .pic .badge.tv{background:var(--accent);color:var(--accent-ink)}
-.card.watch .pic::after{content:"";position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;
-background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4h10v16l-5-3.5L7 20z' fill='%231a1408'/%3E%3C/svg%3E") center/13px no-repeat;
-box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.card.watch .pic::after{content:"";position:absolute;top:0;right:12px;width:20px;height:30px;background:var(--accent);
+clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+body[data-size=s] .card.watch .pic::after{right:8px;width:15px;height:22px}
+body[data-size=l] .card.watch .pic::after{right:14px;width:24px;height:36px}
 .plot{position:absolute;inset:auto 0 0;margin:0;padding:40px 10px 10px;font-size:11.5px;line-height:1.4;color:#e7e5df;
 background:linear-gradient(transparent,rgba(8,8,10,.94) 40%);opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;
 display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
@@ -229,7 +236,7 @@ JS = r"""
 (function(){
   var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
   var q=$('#q'),title=$('#title'),count=$('#count'),chips=$('#chips'),none=$('#none'),lib=$('#lib'),
-      listView=$('#list'),listGrid=$('#list .grid'),top=$('.top'),bar=$('.bar'),side=$('.side');
+      listView=$('#list'),listGrid=$('#list'),top=$('.top'),bar=$('.bar'),side=$('.side');
   var libCards=$$('#lib .card'),view='all',sortBy='title';
   function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML.replace(/"/g,'&quot;');}
   function text(el){return[].filter.call(el.childNodes,function(n){return n.nodeType===3}).map(function(n){return n.textContent}).join('').trim();}
@@ -268,31 +275,48 @@ JS = r"""
     $$('#lib .grid').forEach(function(g){sortGrid(g,sortBy)});
     // "All films" flows a genre's sub-folders into one grid: order its cards across the whole genre.
     $$('#lib .section').forEach(function(s){$$('.card',s).sort(cmp).forEach(function(c,i){c.style.order=i;});});
-    if(view==='unmatched'||view==='watch')sortGrid(listGrid,sortBy);
+    if(isList()&&view!=='recent')$$('.grid',listGrid).forEach(function(g){sortGrid(g,sortBy)});
   }
   doSort();
 
   // ---------- views: all, one genre, to watch, recently added, not identified ----------
-  function isList(){return view==='recent'||view==='unmatched'||view==='watch';}
+  function isGenre(v){return /^g-\d+$/.test(v);}
+  function isList(){return view==='recent'||view==='unmatched'||view==='watch'||isGenre(view);}
+  function hasGenre(c,g){return(c.dataset.genres||'').split('|').indexOf(g)>=0;}
   function fillList(which){
     var src=which==='recent'
       ?libCards.slice().sort(function(a,b){return b.dataset.added-a.dataset.added}).slice(0,RECENT)
       :which==='watch'?libCards.filter(watched)
+      :isGenre(which)?libCards.filter(function(c){return hasGenre(c,$('.side a[href="#'+which+'"]').dataset.genre)})
       :libCards.filter(function(c){return c.classList.contains('name-only')});
-    listGrid.innerHTML='';src.forEach(function(c){var k=c.cloneNode(true);k.dataset.where=where(c);k.classList.remove('hidden');k.style.order='';listGrid.appendChild(k)});
-    if(which!=='recent')sortGrid(listGrid,sortBy);
+    function clone(c){var k=c.cloneNode(true);k.dataset.where=where(c);k.classList.remove('hidden');k.style.order='';return k;}
+    function grid(cards){var g=document.createElement('div');g.className='grid';cards.forEach(function(c){g.appendChild(clone(c))});return g;}
+    listGrid.innerHTML='';
+    if(isGenre(which)){
+      // One group per decade (ids like g-3-1990, g-3-0 for no year), newest first, as the sidebar lists them.
+      var by={};src.forEach(function(c){var d=decade(c);(by[d]=by[d]||[]).push(c);});
+      Object.keys(by).map(Number).sort(function(a,b){return(b||-1)-(a||-1)}).forEach(function(d){
+        var g=document.createElement('div');g.className='group';g.id=which+'-'+d;
+        g.innerHTML='<h3>'+(d?d+'s':'Unknown year')+' <span>'+by[d].length+'</span></h3>';
+        g.appendChild(grid(by[d]));listGrid.appendChild(g);});
+    }else listGrid.appendChild(grid(src));
+    if(which!=='recent')$$('.grid',listGrid).forEach(function(g){sortGrid(g,sortBy)});
   }
+  function decade(c){var y=+c.dataset.year;return y?Math.floor(y/10)*10:0;}
   function route(){
-    var h=decodeURIComponent(location.hash.slice(1))||'all',target=null,m=h.match(/^(sec-\d+)(-\d+)?$/);
+    var h=decodeURIComponent(location.hash.slice(1))||'all',target=null,gm=null,m=h.match(/^(sec-\d+)(-\d+)?$/);
     if(m&&document.getElementById(m[1])){view=m[1];if(m[2])target=document.getElementById(h);}
     else if(h==='recent'||h==='unmatched'||h==='watch')view=h;
+    else if((gm=h.match(/^(g-\d+)(-\d+)?$/))&&$('.side a[href="#'+gm[1]+'"]'))view=gm[1];
     else view='all';
+    if(isGenre(view))setBrowse('genres');else if(/^sec-/.test(view)&&$('.by-folders a[href="#'+view+'"]'))setBrowse('folders');
     if(view!=='all'&&q.value){q.value='';}
-    document.body.dataset.view=view.indexOf('sec-')===0?'genre':view;
+    document.body.dataset.view=view.indexOf('sec-')===0?'genre':isGenre(view)?'tag':view;
     lib.classList.toggle('hidden',isList());
     listView.classList.toggle('hidden',!lib.classList.contains('hidden'));
     $$('#lib .section').forEach(function(s){s.classList.toggle('off',view!=='all'&&s.id!==view);});
     if(!listView.classList.contains('hidden'))fillList(view);
+    if(gm&&gm[2])target=document.getElementById(h);
     var link=$('.side a[href="#'+view+'"]');
     title.textContent=view==='all'?ALL:link?text(link):'';
     filter();
@@ -309,7 +333,11 @@ JS = r"""
       document.body.dataset.view='all';title.textContent=ALL;$$('#lib .section').forEach(function(s){s.classList.remove('off')});}
     var cards=lib.classList.contains('hidden')?$$('.card',listGrid):libCards;
     cards.forEach(function(c){c.classList.toggle('hidden',t!==''&&c.dataset.search.indexOf(t)<0);});
-    if(lib.classList.contains('hidden')){n=$$('.card:not(.hidden)',listGrid).length;}
+    if(lib.classList.contains('hidden')){n=$$('.card:not(.hidden)',listGrid).length;
+      $$('.group',listGrid).forEach(function(g){
+        var k=$$('.card:not(.hidden)',g).length;g.classList.toggle('hidden',k===0);$('h3 span',g).textContent=k;
+        var gl=$('.side a[href="#'+g.id+'"]');if(gl){gl.parentNode.classList.toggle('hidden',k===0);$('span',gl).textContent=k;}
+        if(k)chipList.push({id:g.id,name:text($('h3',g)),n:k});});}
     else $$('#lib .section').forEach(function(s){
       var vis=0,shown=!s.classList.contains('off');
       $$('.group',s).forEach(function(g){
@@ -358,6 +386,15 @@ JS = r"""
   $$('button[data-size]').forEach(function(b){b.addEventListener('click',function(){setSize(b.dataset.size);store('filmlib-size',b.dataset.size);});});
   setSize(store('filmlib-size')||'m');
 
+  // ---------- sidebar: browse by folders or by genres (remembered) ----------
+  function setBrowse(m){var b=$('button[data-browse="'+m+'"]');if(!b)return;document.body.dataset.browse=m;press(b);
+    $('#side-toggle').textContent=b.textContent;}
+  $$('button[data-browse]').forEach(function(b){b.addEventListener('click',function(){
+    var m=b.dataset.browse;setBrowse(m);store('filmlib-browse',m);
+    var a=$('.side a[href="#'+view+'"]'),by=a&&a.closest('.by');
+    if(by&&!by.classList.contains('by-'+m))location.hash='all';else spy();});});
+  setBrowse(store('filmlib-browse')||'folders');
+
   // ---------- sidebar ----------
   $('#side-toggle').addEventListener('click',function(){var o=document.body.classList.toggle('side-open');this.setAttribute('aria-expanded',o);});
   function setTop(){document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
@@ -370,9 +407,9 @@ JS = r"""
     current.forEach(function(a){a.classList.remove('on')});current=[];
     $$('.side li.open').forEach(function(li){li.classList.remove('open')});
     var mark=function(a){if(a){a.classList.add('on');current.push(a);}};
-    if(isList()){mark($('.side a[href="#'+view+'"]'));return;}
+    if(isList()&&!isGenre(view)){mark($('.side a[href="#'+view+'"]'));return;}
     var line=top.offsetHeight+bar.offsetHeight+30,best=null;
-    $$(view==='all'?'#lib .section:not(.hidden)':'#'+view+' .group[id]:not(.hidden)').forEach(function(el){
+    $$(view==='all'?'#lib .section:not(.hidden)':isGenre(view)?'#list .group[id]:not(.hidden)':'#'+view+' .group[id]:not(.hidden)').forEach(function(el){
       if(el.getBoundingClientRect().top<=line)best=el;});
     if(view==='all'){mark($('.side a[href="#all"]'));if(best)mark($('.side a[href="#'+best.id+'"]'));return;}
     var sec=$('.side a[href="#'+view+'"]');mark(sec);if(sec)sec.parentNode.classList.add('open');
@@ -498,6 +535,21 @@ def _short_heading(heading: str) -> str:
     return m.group("inner") if m else last
 
 
+_SIDE_ICONS = {
+    "all": '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/>'
+           '<rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    "watch": '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
+    "recent": '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/>',
+    "unmatched": '<circle cx="12" cy="12" r="8"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2-2.4 3.5"/><path d="M12 16.8v.2"/>',
+}
+
+
+def _ico(name: str) -> str:
+    """Small line icon for a sidebar row; coloured by CSS via currentColor."""
+    return (f'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_SIDE_ICONS[name]}</svg>')
+
+
 def _label(name: str) -> str:
     """"[To-Be-Watched List]" -> "To-Be-Watched List"; "[Comedy]" -> "Comedy"."""
     return name[1:-1] if name.startswith("[") and name.endswith("]") else name
@@ -541,6 +593,8 @@ def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False, dims
                 f'<h4>{escape(name)}</h4><p class="yr">{year or "—"}</p></article>')
     if info.imdb_id:
         attrs += f' data-imdb="{escape(info.imdb_id)}"'
+    if info.genres:
+        attrs += f' data-genres="{escape("|".join(info.genres))}"'
     plot = ""
     if info.overview:
         short = _trim(info.overview)
@@ -609,6 +663,8 @@ def _show_card(show: Show, info: MovieInfo | None) -> str:
                 f'<h4>{escape(title)}</h4><p class="yr">{escape(yr)}</p>{template}</article>')
     if info.imdb_id:
         attrs += f' data-imdb="{escape(info.imdb_id)}"'
+    if info.genres:
+        attrs += f' data-genres="{escape("|".join(info.genres))}"'
     plot = ""
     if info.overview:
         short = _trim(info.overview)
@@ -672,12 +728,29 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
         body.append(f'<section class="section" id="sec-{n}"><h2>Series <span>{len(shows)}</span></h2>'
                     f'<div class="groups"><div class="group"><div class="grid">{cards}</div></div></div></section>')
 
+    # Genres from TMDb, IMDb-style names; a film is listed under each of its genres.
+    # Each genre opens into its decades (ids g-<n>-1990, g-<n>-0 for no year), like the folders.
+    genre_decades: dict[str, dict[int, int]] = {}
+    for info in [*(infos.get(v.rel) for v in all_files), *(show_infos.get(sh.key) for sh in shows)]:
+        for g in (info.genres if info else []):
+            d = genre_decades.setdefault(g, {})
+            decade = info.year // 10 * 10 if info.year else 0
+            d[decade] = d.get(decade, 0) + 1
+    genre_tags = ""
+    for i, g in enumerate(sorted(genre_decades, key=str.lower), 1):
+        decades = genre_decades[g]
+        subs = "".join(f'<li><a href="#g-{i}-{d}">{f"{d}s" if d else "Unknown year"} <span>{decades[d]}</span></a></li>'
+                       for d in sorted(decades, key=lambda d: -d if d else 1))  # newest first, no year last
+        genre_tags += (f'<li><a href="#g-{i}" data-genre="{escape(g)}">{escape(g)} <span>{sum(decades.values())}</span></a>'
+                       f'<ul>{subs}</ul></li>')
+    genre_tags = genre_tags or '<li class="empty">No genres yet: run movie_library.py again</li>'
+
     all_label = "All titles" if shows else "All films"
     noun = '["title","titles"]' if shows else '["film","films"]'
-    library = (f'<li><a href="#all">{all_label} <span>{total}</span></a></li>'
-               + f'<li><a href="#watch"><i class="dot"></i>{watch_label} <span>{watch_count}</span></a></li>'
-               + f'<li><a href="#recent">Recently added <span>{min(RECENT, total)}</span></a></li>'
-               + (f'<li><a href="#unmatched"><i class="dot warn"></i>Not identified <span>{unmatched}</span></a></li>'
+    library = (f'<li><a href="#all">{_ico("all")}{all_label} <span>{total}</span></a></li>'
+               + f'<li><a href="#watch">{_ico("watch")}{watch_label} <span>{watch_count}</span></a></li>'
+               + f'<li><a href="#recent">{_ico("recent")}Recently added <span>{min(RECENT, total)}</span></a></li>'
+               + (f'<li><a href="#unmatched">{_ico("unmatched")}Not identified <span>{unmatched}</span></a></li>'
                   if unmatched else ""))
     episodes = sum(len(sh.episodes) for sh in shows)
     series = (f"<b>{len(shows)}</b> series ({episodes} files) · " if shows else "")
@@ -692,9 +765,9 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
 <link rel="icon" type="image/svg+xml" href="{ICON_HREF}">
 <style>{CSS}</style>
 </head>
-<body data-view="all" data-size="m">
+<body data-view="all" data-size="m" data-browse="folders">
 <header class="top">
-<button id="side-toggle" class="side-toggle" type="button" aria-expanded="false" aria-controls="side">Genres</button>
+<button id="side-toggle" class="side-toggle" type="button" aria-expanded="false" aria-controls="side">Folders</button>
 <div class="brand">{ICON_SVG}<span>Film Library</span></div>
 <label class="search">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -704,9 +777,11 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
 <p class="meta">{meta}</p>
 </header>
 <div class="layout">
-<aside class="side" id="side" aria-label="Folders"><nav>
+<aside class="side" id="side" aria-label="Browse"><nav>
 <h6>Library</h6><ul>{library}</ul>
-<h6>Genres</h6><ul>{"".join(genre_links)}</ul>
+<div class="browse"><h6>Browse</h6><div class="seg" role="group" aria-label="Browse by"><button type="button" data-browse="folders" aria-pressed="true">Folders</button><button type="button" data-browse="genres" aria-pressed="false">Genres</button></div></div>
+<ul class="by by-folders">{"".join(genre_links)}</ul>
+<ul class="by by-genres">{genre_tags}</ul>
 {series_link}
 </nav></aside>
 <main>
@@ -719,7 +794,7 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
 <nav class="chips" id="chips" aria-label="Jump to"></nav>
 </div>
 <div id="lib">{"".join(body)}</div>
-<section id="list" class="hidden"><div class="grid"></div></section>
+<section id="list" class="hidden"></section>
 <p id="none" class="hidden">No movies match your search.</p>
 </main>
 </div>

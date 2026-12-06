@@ -99,7 +99,7 @@ class RenderTest(unittest.TestCase):
         sections = [Section("A", [Group("", [a])]), Section("B", [Group("", [c]), Group("B [1980's]", [b])])]
         out = render_page(sections, {}, ROOT, GEN)
         side = re.search(r'<aside class="side".*?</aside>', out, re.S).group(0)
-        self.assertIn('<a href="#all">All films <span>3</span></a>', side)
+        self.assertIn('</svg>All films <span>3</span></a>', side)
         self.assertIn('<a href="#recent">', side)
         self.assertIn('<a href="#sec-1">A <span>1</span></a>', side)
         self.assertIn('<a href="#sec-2">B <span>2</span></a><ul><li>'
@@ -107,7 +107,8 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(out.count('<section class="section"'), 2)
         self.assertIn('<section class="section" id="sec-2"><h2>B <span>2</span></h2><div class="groups">', out)
         self.assertIn('<div class="group" id="sec-2-2"><h3>1980&#x27;s <span>1</span></h3>', out)
-        self.assertEqual(re.findall(r"<h3>([^<]*) <span>", out), ["1980&#x27;s"])
+        lib = re.search(r'<div id="lib">.*?</main>', out, re.S).group(0)
+        self.assertEqual(re.findall(r"<h3>([^<]*) <span>", lib), ["1980&#x27;s"])
         self.assertIn('id="side-toggle"', out)
 
     def test_watch_list_goes_under_library(self):
@@ -115,10 +116,41 @@ class RenderTest(unittest.TestCase):
         out = render_page([Section("[To-Be-Watched List]", [Group("", [a])]), Section("Drama", [Group("", [b])])],
                           {}, ROOT, GEN)
         side = re.search(r'<aside class="side".*?</aside>', out, re.S).group(0)
-        library, genres = side.split("<h6>Genres</h6>")
-        self.assertIn('<a href="#watch"><i class="dot"></i>To-Be-Watched List <span>1</span></a>', library)
+        library, genres = side.split("<h6>Browse</h6>")
+        self.assertIn('<a href="#watch"><svg class="ico"', library)
+        self.assertIn('</svg>To-Be-Watched List <span>1</span></a>', library)
         self.assertNotIn("To-Be-Watched", genres)
         self.assertIn('<a href="#sec-2">Drama', genres)
+
+    def test_genres_sidebar_and_cards(self):
+        out = page([(vf("Crime/Heat (1995).mp4"), heat(genres=["Crime", "Drama", "Action"])),
+                    (vf("Crime/Alien (1979).mp4"), heat(title="Alien", imdb_id="tt0078748", genres=["Sci-Fi", "Horror"])),
+                    (vf("Crime/Nope (2000).mp4"), None)])
+        side = re.search(r'<aside class="side".*?</aside>', out, re.S).group(0)
+        self.assertIn('data-browse="folders" aria-pressed="true">Folders</button>', side)
+        self.assertIn('<ul class="by by-genres"><li><a href="#g-1"', side)
+        self.assertEqual(re.findall(r'<a href="#(g-\d+)" data-genre="([^"]*)">\2 <span>(\d+)</span>', side),
+                         [("g-1", "Action", "1"), ("g-2", "Crime", "1"), ("g-3", "Drama", "1"),
+                          ("g-4", "Horror", "1"), ("g-5", "Sci-Fi", "1")])
+        self.assertIn('<ul class="by by-folders"><li><a href="#sec-1">Crime <span>3</span>', side)
+        self.assertIn('<a href="#g-2" data-genre="Crime">Crime <span>1</span></a>'
+                      '<ul><li><a href="#g-2-1990">1990s <span>1</span></a></li></ul>', side)
+        self.assertIn('data-genres="Crime|Drama|Action"', out)
+        self.assertEqual(out.count("data-genres="), 2)
+
+    def test_genre_decades_newest_first_unknown_last(self):
+        out = page([(vf("A/a.mp4"), heat(year=None, genres=["Drama"])),
+                    (vf("A/b.mp4"), heat(year=2016, genres=["Drama"])),
+                    (vf("A/c.mp4"), heat(year=1972, genres=["Drama"])),
+                    (vf("A/d.mp4"), heat(year=1979, genres=["Drama"]))])
+        drama = re.search(r'data-genre="Drama">Drama <span>4</span></a><ul>(.*?)</ul>', out).group(1)
+        self.assertEqual(re.findall(r'href="#(g-1-\d+)">([^<]*) <span>(\d+)', drama),
+                         [("g-1-2010", "2010s", "1"), ("g-1-1970", "1970s", "2"), ("g-1-0", "Unknown year", "1")])
+
+    def test_no_genres_yet(self):
+        out = page([(vf("Crime/Heat (1995).mp4"), heat())])
+        self.assertIn('<ul class="by by-genres"><li class="empty">No genres yet', out)
+        self.assertNotIn("data-genres=", out)
 
     def test_watch_folder_movies_start_marked(self):
         a, b = vf("[To-Be-Watched List]/[Comedy]/x (2000).mp4"), vf("Drama/y (1990).mp4")
@@ -129,7 +161,7 @@ class RenderTest(unittest.TestCase):
 
     def test_to_watch_entry_without_folder(self):
         out = page([(vf("Crime/Heat (1995).mp4"), heat())])
-        self.assertIn('<a href="#watch"><i class="dot"></i>To watch <span>0</span></a>', out)
+        self.assertIn('</svg>To watch <span>0</span></a>', out)
         self.assertNotIn("data-watch-folder", re.search(r'<article class="card[^>]*>', out).group(0))
 
     def test_short_sidebar_labels(self):

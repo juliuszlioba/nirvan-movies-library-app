@@ -41,6 +41,14 @@ class ClientTest(unittest.TestCase):
                                "imdb_id": "", "poster_path": None}
         self.assertEqual(self.client.details(1), MovieInfo(1, "X", None, "", None, None))
 
+    def test_genres_use_imdb_names(self):
+        self.fake.movies[2] = {"title": "Y", "genres": [{"id": 878, "name": "Science Fiction"},
+                                                        {"id": 18, "name": "Drama"}, {"id": 10770, "name": "TV Movie"}]}
+        self.assertEqual(self.client.details(2).genres, ["Sci-Fi", "Drama"])
+        self.fake.shows[3] = {"name": "Z", "genres": [{"name": "Sci-Fi & Fantasy"}, {"name": "Action & Adventure"},
+                                                      {"name": "Animation"}, {"name": "Fantasy"}]}
+        self.assertEqual(self.client.tv_details(3).genres, ["Sci-Fi", "Fantasy", "Action", "Adventure", "Animation"])
+
     def test_429_waits_and_retries(self):
         self.fake.fail = [http_error(429, "2")]
         self.assertEqual(self.client.search("Heat", 1995)[0]["id"], 949)

@@ -116,6 +116,31 @@ class ResolveTest(unittest.TestCase):
         _, cache = self.resolve()
         self.assertIsNone(cache.get("old.mp4"))
 
+    def test_genres_cached_and_backfilled_once(self):
+        self.fake.movies[949] = {**HEAT, "genres": [{"name": "Crime"}, {"name": "Drama"}]}
+        res, cache = self.resolve()
+        self.assertEqual(res[REL].genres, ["Crime", "Drama"])
+        # An entry cached before genres were stored gets them on the next run, with one details call.
+        entry = dict(cache.get(REL)); del entry["genres"]
+        cache.put(REL, entry); cache.save()
+        self.fake.calls.clear()
+        res, cache = self.resolve()
+        self.assertEqual(res[REL].genres, ["Crime", "Drama"])
+        self.assertEqual(self.fake.urls("/search/movie"), [])
+        self.assertEqual(len(self.fake.urls("/movie/949")), 1)
+        self.fake.calls.clear()
+        self.resolve()
+        self.assertEqual(self.fake.calls, [])
+
+    def test_genre_backfill_network_failure_keeps_entry(self):
+        _, cache = self.resolve()
+        entry = dict(cache.get(REL)); del entry["genres"]
+        cache.put(REL, entry); cache.save()
+        self.fake.fail = [urllib.error.URLError("down")] * 3
+        res, cache = self.resolve()
+        self.assertEqual(res[REL].tmdb_id, 949)
+        self.assertNotIn("genres", cache.get(REL))
+
     def test_no_poster_path(self):
         self.fake.movies[949] = {**HEAT, "poster_path": None}
         res, _ = self.resolve()

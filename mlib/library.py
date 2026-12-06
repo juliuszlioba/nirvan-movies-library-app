@@ -113,6 +113,23 @@ def _resolve(items: list[_Item], client: TmdbClient, cache: Cache, refresh: bool
                                   or (it.has_ov and entry.get("tmdb_id") != it.ov)):
             entry = None  # override added, changed or removed since this was cached
 
+        if entry is not None and entry.get("status") == "matched" and "genres" not in entry \
+                and entry.get("tmdb_id") is not None:
+            # Cached before genres were stored: fetch the details once more for them.
+            try:
+                entry = {**entry, "genres": it.by_id(entry["tmdb_id"]).genres}
+            except TmdbAuthError:
+                raise
+            except TmdbNotFound:
+                entry = {**entry, "genres": []}
+            except TmdbUnavailable as e:
+                log(f"[{i}/{total}] {it.label} -> genres not fetched, will retry next run ({e})")
+            if "genres" in entry:
+                cache.put(it.key, entry)
+                new += 1
+                if new % SAVE_EVERY == 0:
+                    cache.save()
+
         if entry is None:
             try:
                 if it.has_ov and it.ov is None:

@@ -10,7 +10,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from mlib.parse import ParsedName
@@ -51,6 +51,24 @@ class MovieInfo:
     kind: str = "movie"        # "movie" or "tv"; ids of the two kinds overlap on TMDb
     seasons: int | None = None        # TV only: regular seasons (specials not counted)
     episode_total: int | None = None  # TV only: episodes in those seasons
+    genres: list[str] = field(default_factory=list)  # IMDb-style names, e.g. ["Crime", "Sci-Fi"]
+
+
+# TMDb genre names -> the names IMDb uses. TV has combined genres; "TV Movie" has no IMDb match.
+GENRE_NAMES = {"Science Fiction": ["Sci-Fi"], "Action & Adventure": ["Action", "Adventure"],
+               "Sci-Fi & Fantasy": ["Sci-Fi", "Fantasy"], "War & Politics": ["War"], "Kids": ["Family"],
+               "TV Movie": []}
+
+
+def genre_names(d: dict) -> list[str]:
+    """The genre names of a /movie or /tv details response, IMDb-style, without duplicates."""
+    out: list[str] = []
+    for g in d.get("genres") or []:
+        name = g.get("name") if isinstance(g, dict) else None
+        for n in GENRE_NAMES.get(name, [name] if name else []):
+            if n not in out:
+                out.append(n)
+    return out
 
 
 class TmdbClient:
@@ -122,6 +140,7 @@ class TmdbClient:
             overview=d.get("overview") or "",
             imdb_id=d.get("imdb_id") or None,
             poster_path=d.get("poster_path") or None,
+            genres=genre_names(d),
         )
 
     def search_tv(self, query: str, year: int | None) -> list[dict]:
@@ -146,6 +165,7 @@ class TmdbClient:
             kind="tv",
             seasons=len(regular) or d.get("number_of_seasons") or None,
             episode_total=episodes or d.get("number_of_episodes") or None,
+            genres=genre_names(d),
         )
 
     def poster(self, poster_path: str) -> bytes:
