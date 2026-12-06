@@ -4,7 +4,7 @@ from datetime import datetime
 from html import escape, unescape
 from pathlib import Path
 
-from mlib.opener import link, parse
+from mlib.opener import link, parse, parse_play
 from mlib.render import render_page
 from mlib.scan import Group, Section, VideoFile
 from mlib.tmdb import MovieInfo
@@ -174,8 +174,9 @@ class RenderTest(unittest.TestCase):
 
     def test_summary_line(self):
         out = page([(vf("Crime/Heat (1995).mp4"), heat()), (vf("Crime/Nope (2000).mp4"), None)])
-        self.assertIn("<b>2</b> movies", out)
-        self.assertIn("<b>1</b> not matched", out)
+        self.assertIn("<dt>Movies</dt><dd>2</dd>", out)
+        self.assertIn("<dt>Not matched</dt><dd>1</dd>", out)
+        self.assertNotIn("<dt>Series</dt>", out)
         self.assertIn("2026-12-05", out)
 
     def test_cards_start_sorted_by_title(self):
@@ -239,7 +240,8 @@ class SeriesRenderTest(unittest.TestCase):
         self.assertIn('<section class="section" id="sec-2"><h2>Series <span>2</span></h2>', out)
         self.assertIn('<h2 class="sh">Series</h2><ul><li><a href="#sec-2">All Series <span>2</span></a></li></ul>', out)
         self.assertIn('All Titles <span>3</span>', out)
-        self.assertIn("<b>1</b> movies · <b>2</b> series (4 files) · <b>1</b> not matched", out)
+        self.assertIn("<dt>Movies</dt><dd>1</dd></div><div><dt>Series</dt><dd>2</dd></div>"
+                      "<div><dt>Episode files</dt><dd>4</dd></div><div><dt>Not matched</dt><dd>1</dd>", out)
 
     def test_show_card(self):
         card = self.card(self.render(), 'data-imdb="tt9561862"')
@@ -253,15 +255,18 @@ class SeriesRenderTest(unittest.TestCase):
 
     def test_episode_list(self):
         card = self.card(self.render(), 'data-imdb="tt9561862"')
-        rows = re.findall(r'<li><a href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span>', card)
-        self.assertEqual([(c, unescape(t)) for _, c, t in rows], [("S01E01", "Sonnie's Edge"), ("S01E02", "Three Robots")])
-        self.assertEqual(parse(unescape(rows[0][0])).name, "Love, Death & Robots - S01E01 - Sonnie's Edge.mkv")
+        rows = re.findall(r'<li><a class="ep" href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span><i></i></a>'
+                          r'<a class="dir" href="([^"]+)"', card)
+        self.assertEqual([(c, unescape(t)) for _, c, t, _ in rows], [("S01E01", "Sonnie's Edge"), ("S01E02", "Three Robots")])
+        self.assertEqual(parse_play(unescape(rows[0][0])).name, "Love, Death & Robots - S01E01 - Sonnie's Edge.mkv")
+        self.assertEqual(parse(unescape(rows[0][3])).name, "Love, Death & Robots - S01E01 - Sonnie's Edge.mkv")
+        self.assertIn('aria-label="Play S01E01 Sonnie&#x27;s Edge"', card)
         self.assertIn("<details open><summary>Season 1<span>2</span></summary>", card)
 
     def test_unmatched_show_and_unicode(self):
         card = self.card(self.render(), 'data-kind="tv" data-title="gōst show"')
         self.assertIn('class="card name-only"', card)
         self.assertIn("Series · Not Identified", card)
-        rows = re.findall(r'<li><a href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span>', card)
+        rows = re.findall(r'<li><a class="ep" href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span>', card)
         self.assertEqual([t for _, _, t in rows], ["Episode 1", "Episode 2"])
-        self.assertEqual(parse(unescape(rows[0][0])), ROOT / "Anime/Gōst Show/Gōst.Show.S01E01.mkv")
+        self.assertEqual(parse_play(unescape(rows[0][0])), ROOT / "Anime/Gōst Show/Gōst.Show.S01E01.mkv")
