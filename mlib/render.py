@@ -7,8 +7,9 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from mlib.opener import link
+from mlib.opener import link, play_link
 from mlib.parse import parse_filename
+from mlib.probe import Size, quality
 from mlib.scan import Section, VideoFile
 from mlib.series import Show, episode_code, episode_title
 from mlib.tmdb import MovieInfo
@@ -148,27 +149,49 @@ border-radius:10px;box-shadow:0 30px 80px -20px #000;transform:scale(.96);transi
 .zoom.on img{transform:none}
 .d-hero .ph{display:grid;place-items:center;background:var(--panel);color:var(--muted);font-size:12px;text-align:center;padding:8px}
 .d-hero>div:not(.d-bg){position:relative;min-width:0}
-.drawer h3{margin:0;font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.01em;word-break:break-word}
-.d-sub{margin:6px 0 0;color:var(--muted);font-size:13px}
+.drawer h3{margin:0;font-size:24px;line-height:1.15;font-weight:700;letter-spacing:-.015em;word-break:break-word}
+.d-sub{margin:8px 0 0;color:var(--muted);font-size:13px}
+.d-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;
+background:rgba(255,255,255,.06);border:1px solid var(--line2);color:#d6d4cd;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag.gold{color:var(--accent);border-color:rgba(232,184,74,.45);background:rgba(232,184,74,.08)}
+.tag.gold svg{width:13px;height:13px;flex:none;fill:currentColor}
 .d-x{position:absolute;top:12px;right:12px;z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--line2);
 background:rgba(20,20,23,.8);font-size:16px}
 .d-x:hover{border-color:var(--text)}
 .d-body{padding:22px}
 .d-plot{margin:0 0 20px;font-size:14.5px;line-height:1.6;color:#d6d4cd}
 .d-plot.none{color:var(--muted)}
-.acts{display:flex;gap:10px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:999px;font-weight:600;font-size:13.5px;
-border:1px solid var(--line2);background:var(--panel);transition:transform .12s,border-color .12s,filter .12s}
+.acts{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 18px;border-radius:999px;font-weight:600;
+font-size:14px;border:1px solid var(--line2);background:var(--panel);transition:transform .12s,border-color .12s,filter .12s}
+.btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .btn:hover{border-color:var(--text);transform:translateY(-1px)}
 .btn:active{transform:translateY(0) scale(.98)}
+.btn.wide{flex:1;min-width:0;font-size:15px}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .btn.primary:hover{filter:brightness(1.07)}
-.btn.on{border-color:var(--accent);color:var(--accent)}
-.btn:disabled{cursor:default;transform:none;opacity:.75}
-.btn:disabled:hover{border-color:var(--accent)}
-.d-path{margin:22px 0 0;padding:12px 14px;border-radius:8px;background:var(--panel);font:12px/1.5 Consolas,monospace;color:var(--muted);
-word-break:break-all}
-.d-path b{display:block;margin-bottom:4px;font:700 11px "Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.btn.primary svg.fill{fill:currentColor;stroke-width:1}
+.ib{position:relative;flex:none;width:46px;padding:0}
+.ib.on{color:var(--accent);border-color:rgba(232,184,74,.5)}
+.ib.on svg{fill:currentColor}
+.ib[aria-disabled=true]{cursor:default}
+.ib[aria-disabled=true]:hover{transform:none;border-color:rgba(232,184,74,.5)}
+.ib::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;z-index:3;transform:translate(-50%,4px);white-space:nowrap;
+font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px;background:#2a2a30;color:var(--text);opacity:0;pointer-events:none;
+transition:opacity .12s,transform .12s}
+.ib:last-child::after{left:auto;right:0;transform:translateY(4px)}
+.ib:hover::after,.ib:focus-visible::after{opacity:1;transform:translate(-50%,0)}
+.ib:last-child:hover::after,.ib:last-child:focus-visible::after{transform:none}
+.d-file{margin:22px 0 0;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.d-crumbs{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0;font-size:12px;color:var(--muted)}
+.d-crumbs span+span::before{content:"›";margin-right:4px;opacity:.6}
+.d-name{padding:4px 14px 12px;font:13px/1.45 Consolas,monospace;color:var(--text);word-break:break-word}
+.d-specs{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;border-top:1px solid var(--line)}
+.d-specs div{min-width:0;padding:10px 14px;border-left:1px solid var(--line)}
+.d-specs div:first-child{border-left:0}
+.d-specs small{display:block;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.d-specs b{font-size:13.5px;white-space:nowrap}
 .eps{margin:24px 0 0}
 .eps details{border-top:1px solid var(--line)}
 .eps summary{display:flex;align-items:baseline;gap:10px;padding:12px 2px;font-weight:600;cursor:pointer;list-style:none}
@@ -196,6 +219,8 @@ word-break:break-all}
   .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;width:calc(100% + 32px)}.chip{flex:none}
   .grid{gap:16px 12px;--card:104px}body[data-size=l]{--card:150px}body[data-size=s]{--card:84px}
   .d-hero{grid-template-columns:130px 1fr}.d-hero img,.d-hero .ph{width:130px}.d-keys{display:none}
+  .d-specs{grid-auto-flow:row;grid-template-columns:1fr 1fr}.d-specs div:nth-child(odd){border-left:0}
+  .d-specs div:nth-child(n+3){border-top:1px solid var(--line)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 """
@@ -371,32 +396,63 @@ JS = r"""
     drawer.innerHTML='<button class="d-x" type="button" aria-label="Close">✕</button>'+
       '<div class="d-hero">'+(img?'<div class="d-bg" style="background-image:url(\''+img.getAttribute('src')+'\')"></div>'+
         '<button class="d-poster" type="button" aria-label="Enlarge poster" title="Enlarge poster"><img src="'+img.getAttribute('src')+'" alt="Poster of '+esc(name)+'"></button>':'<div class="ph">No poster</div>')+
-      '<div><h3>'+esc(name)+'</h3><p class="d-sub">'+(year||'Year unknown')+' · '+esc(place)+'</p>'+
+      '<div><h3>'+esc(name)+'</h3>'+tags(card,year,place)+
         (card.dataset.sub?'<p class="d-sub">'+esc(card.dataset.sub)+'</p>':'')+'</div></div>'+
       '<div class="d-body">'+(plot?'<p class="d-plot">'+esc(plot)+'</p>':
         '<p class="d-plot none">'+(card.classList.contains('name-only')?(tv?'TMDb could not identify this series. Add its folder to overrides.json as "tv:<id>" to fetch its poster and plot.':'TMDb could not identify this file. Add it to overrides.json to fetch its poster and plot.'):'No plot on TMDb.')+'</p>')+
-      '<div class="acts">'+(card.dataset.imdb?'<a class="btn primary" href="https://www.imdb.com/title/'+card.dataset.imdb+'/" target="_blank" rel="noopener">Open on IMDb ↗</a>':'')+
-      '<a class="btn" href="'+esc(card.dataset.open)+'" title="Show in Explorer">Open folder</a>'+
-      '<button class="btn" type="button" id="copy">Copy path</button>'+
-      '<button class="btn" type="button" id="watch"></button></div>'+
-      (eps?'<div class="eps">'+eps.innerHTML+'</div>':'')+
-      '<div class="d-path"><b>'+(tv?'Folder':'File')+'</b>'+esc(card.dataset.file)+'</div>'+
+      actions(card)+(eps?'<div class="eps">'+eps.innerHTML+'</div>':'')+fileBox(card,tv)+
       '<div class="d-keys"><span><kbd>←</kbd> previous</span><span><kbd>Esc</kbd> close</span><span>next <kbd>→</kbd></span></div></div>';
     document.body.classList.add('detail');drawer.setAttribute('aria-hidden','false');
     $('.d-x',drawer).addEventListener('click',function(){closeDetail()});
     var dp=$('.d-poster',drawer);if(dp)dp.addEventListener('click',function(){openZoom(img.getAttribute('src'),name);});
     paintButton();$('#watch').addEventListener('click',function(){toggleWatch(card);paintButton();});
     $('#copy').addEventListener('click',function(){var b=this,p=card.dataset.file;
-      function done(){b.textContent='Copied';}
+      function done(){b.dataset.tip='Copied';b.innerHTML=ICONS.check;
+        setTimeout(function(){b.dataset.tip='Copy path';b.innerHTML=ICONS.copy;},1500);}
       if(navigator.clipboard)navigator.clipboard.writeText(p).then(done,fallback);else fallback();
       function fallback(){var t=document.createElement('textarea');t.value=p;document.body.appendChild(t);t.select();
         try{document.execCommand('copy');done();}catch(e){}t.remove();}});
     $('.d-x',drawer).focus();
   }
-  function paintButton(){var b=$('#watch'),c=open;if(!b||!c)return;var on=watched(c);
-    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=inFolder(c);
-    b.textContent=inFolder(c)?'In the watch-list folder':on?'✓ To watch':'+ To watch';
-    b.title=inFolder(c)?'Move the file out of the folder to take it off the list':'Toggle with W';}
+  function paintButton(){var b=$('#watch'),t=$('#watch-tag'),c=open;if(!b||!c)return;var on=watched(c),f=inFolder(c);
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-disabled',f);
+    b.dataset.tip=f?'In the watch-list folder':on?'On the watch list (W)':'Add to watch list (W)';
+    b.setAttribute('aria-label',f?'In the watch-list folder; move the file out of the folder to take it off the list':'To watch');
+    if(t){t.classList.toggle('hidden',!on);$('span',t).textContent=f?'Watch-list folder':'To watch';}}
+  // ---------- drawer parts: tags, action bar, file box ----------
+  function svg(d,fill){return'<svg viewBox="0 0 24 24" aria-hidden="true"'+(fill?' class="fill"':'')+'>'+d+'</svg>';}
+  var ICONS={play:svg('<path d="M8 5.5v13l10.5-6.5z"/>',1),
+    ext:svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+    folder:svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    copy:svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
+    check:svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    mark:svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>')};
+  function tags(card,year,place){
+    var t=(year?['<span class="tag">'+year+'</span>']:[]).concat(place.split(' · ').filter(Boolean).map(function(p){
+      p=p.replace(/^\[(.*)\]$/,'$1');return'<span class="tag" title="'+esc(p)+'">'+esc(p)+'</span>';}));
+    return'<div class="d-tags">'+t.join('')+'<span class="tag gold hidden" id="watch-tag">'+ICONS.mark+'<span></span></span></div>';}
+  function actions(card){
+    var d=card.dataset,imdb=d.imdb?'https://www.imdb.com/title/'+d.imdb+'/':'',out=[];
+    var ib=function(tag,attrs,tip,icon){return'<'+tag+' class="btn ib" '+attrs+' data-tip="'+tip+'" aria-label="'+tip+'">'+icon+'</'+tag+'>';};
+    if(d.play)out.push('<a class="btn primary wide" href="'+esc(d.play)+'" title="Open the file in your video player">'+ICONS.play+'Play</a>');
+    if(imdb)out.push(d.play?ib('a','href="'+imdb+'" target="_blank" rel="noopener"','Open on IMDb',ICONS.ext):
+      '<a class="btn primary wide" href="'+imdb+'" target="_blank" rel="noopener">Open on IMDb'+ICONS.ext+'</a>');
+    out.push(d.play||imdb?ib('a','href="'+esc(d.open)+'"','Open folder',ICONS.folder):
+      '<a class="btn wide" href="'+esc(d.open)+'">'+ICONS.folder+'Open folder</a>');
+    out.push(ib('button','type="button" id="copy"','Copy path',ICONS.copy));
+    out.push(ib('button','type="button" id="watch"','To watch',ICONS.mark));
+    return'<div class="acts">'+out.join('')+'</div>';}
+  function fileBox(card,tv){
+    var parts=card.dataset.file.split(/[\\/]/).filter(Boolean),file=parts.pop()||card.dataset.file;
+    if(parts.length>1&&/:$/.test(parts[0]))parts.splice(0,2,parts[0]+'\\'+parts[1]);
+    var m=/^(\d+ × \d+) \((\w+)\)/.exec(card.dataset.info||''),size=/([\d.]+ [GM]B)$/.exec(card.dataset.info||''),
+        ext=!tv&&/\.(\w{2,4})$/.exec(file),cells=[];
+    if(m)cells.push(['Quality',m[2]],['Frame',m[1].replace(' × ','×')]);
+    if(size)cells.push(['Size',size[1]]);
+    if(ext)cells.push(['Type',ext[1].toUpperCase()]);
+    return'<div class="d-file">'+(parts.length?'<div class="d-crumbs">'+parts.map(function(p){return'<span>'+esc(p.replace(/^\[(.*)\]$/,'$1'))+'</span>';}).join('')+'</div>':'')+
+      '<div class="d-name">'+esc(file)+'</div>'+
+      (cells.length?'<div class="d-specs">'+cells.map(function(c){return'<div><small>'+c[0]+'</small><b>'+esc(c[1])+'</b></div>';}).join('')+'</div>':'')+'</div>';}
   function closeDetail(quiet){if(!open)return;var c=open;open=null;document.body.classList.remove('detail');
     drawer.setAttribute('aria-hidden','true');if(!quiet){var b=$('.pic',c);if(b)b.focus();}}
   scrim.addEventListener('click',function(){closeDetail()});
@@ -454,11 +510,27 @@ def _title_year(v: VideoFile, info: MovieInfo | None) -> tuple[str, int | None]:
     return parsed.titles[0], parsed.year
 
 
-def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False) -> str:
+def _gb(size: int) -> str:
+    return f"{size / 1024**3:.2f} GB" if size >= 1024**3 else f"{size / 1024**2:.0f} MB"
+
+
+def _file_info(v: VideoFile, dims: Size | None) -> str:
+    """"1920 × 800 (1080p) · 4.37 GB" for the File box in the details panel."""
+    parts = [f"{dims[0]} × {dims[1]} ({quality(dims)})"] if dims else []
+    if v.size:
+        parts.append(_gb(v.size))
+    return " · ".join(parts)
+
+
+def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False, dims: Size | None = None) -> str:
     title, year = _title_year(v, info)
     search = f"{title} {v.path.stem}".lower()
     attrs = (f'data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(v.mtime)}" '
-             f'data-search="{escape(search)}" data-file="{escape(str(v.path))}" data-open="{escape(link(v.path))}"')
+             f'data-search="{escape(search)}" data-file="{escape(str(v.path))}" data-open="{escape(link(v.path))}" '
+             f'data-play="{escape(play_link(v.path))}"')
+    file_info = _file_info(v, dims)
+    if file_info:
+        attrs += f' data-info="{escape(file_info)}"'
     if watch_folder:
         attrs += " data-watch-folder"
     if info is None:
@@ -554,9 +626,11 @@ def _show_card(show: Show, info: MovieInfo | None) -> str:
 
 def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
                 roots: Path | list[Path], generated: datetime,
-                shows: list[Show] | None = None, show_infos: dict[str, MovieInfo | None] | None = None) -> str:
-    """`shows` go on their own Series shelf; `show_infos` is keyed by show key."""
-    shows, show_infos = shows or [], show_infos or {}
+                shows: list[Show] | None = None, show_infos: dict[str, MovieInfo | None] | None = None,
+                sizes: dict[str, Size | None] | None = None) -> str:
+    """`shows` go on their own Series shelf; `show_infos` is keyed by show key;
+    `sizes` (picture width, height) by str(file path)."""
+    shows, show_infos, sizes = shows or [], show_infos or {}, sizes or {}
     all_files = [v for s in sections for g in s.groups for v in g.files]
     unmatched = sum(1 for v in all_files if infos.get(v.rel) is None) + sum(1 for s in shows if show_infos.get(s.key) is None)
     total = len(all_files) + len(shows)
@@ -573,7 +647,7 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
         sub_links, groups = [], []
         for m, g in enumerate(s.groups, 1):
             ordered = sorted(g.files, key=lambda v: _title_year(v, infos.get(v.rel))[0].lower())
-            cards = "".join(_card(v, infos.get(v.rel), in_watch) for v in ordered)
+            cards = "".join(_card(v, infos.get(v.rel), in_watch, sizes.get(str(v.path))) for v in ordered)
             if g.heading:
                 short = escape(_short_heading(g.heading))
                 sub_links.append(f'<li><a href="#sec-{n}-{m}">{short} <span>{len(g.files)}</span></a></li>')

@@ -50,8 +50,10 @@ and `build.py` makes a portable copy that needs no Python at all.
   TMDb couldn't identify), through the same `filmlib:` link as Open folder, so the first
   click may ask to open Film Library. You can edit the file by hand; the next run picks
   it up.
-- **Details panel.** Click a movie for its full plot, **Open on IMDb**, **Open folder**
-  and **Copy path**. Click its poster to see it full size. ← and → step through the
+- **Details panel.** Click a movie for its full plot, **▶ Play** (opens the file in your
+  default video player), **Open on IMDb**, **Open folder** and **Copy path**. Under the
+  file path it shows the picture size and file size, e.g. `1920 × 800 (1080p) · 1.85 GB`
+  (read from the file header for MKV, MP4 and AVI and kept in `library_cache/media.json`). Click its poster to see it full size. ← and → step through the
   movies, Esc closes.
 - **Search and sort.** Search by title or file name (press `/` to start typing).
   Sort by title, year or newest.

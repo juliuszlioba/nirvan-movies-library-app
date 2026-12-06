@@ -22,6 +22,7 @@ class VideoFile:
     path: Path   # absolute
     rel: str     # relative to root, POSIX separators
     mtime: float
+    size: int = 0  # bytes
 
 
 @dataclass
@@ -46,11 +47,11 @@ def scan_videos(root: Path) -> list[VideoFile]:
             if p.suffix.lower() not in VIDEO_EXTS or EXCLUDED_STEM.search(p.stem):
                 continue
             try:
-                mtime = p.stat().st_mtime
+                st = p.stat()
             except OSError as e:
                 print(f"warning: skipping unreadable file {p} ({e})")
                 continue
-            found.append(VideoFile(p, p.relative_to(root).as_posix(), mtime))
+            found.append(VideoFile(p, p.relative_to(root).as_posix(), st.st_mtime, st.st_size))
     found.sort(key=lambda v: v.rel.lower())
     return found
 

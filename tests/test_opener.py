@@ -45,6 +45,31 @@ class OpenerTest(unittest.TestCase):
             self.assertEqual(opener.open_url(opener.link(self.movie)), 0)
         popen.assert_called_once_with(f'explorer.exe /select,"{self.movie}"')
 
+    def test_play_link_round_trip(self):
+        url = opener.play_link(self.movie)
+        self.assertTrue(url.startswith("filmlib:play/"))
+        self.assertEqual(opener.parse_play(url), self.movie)
+        self.assertIsNone(opener.parse_play(opener.link(self.movie)))
+        self.assertIsNone(opener.parse_watch(url))
+
+    def test_play_opens_video_in_default_player(self):
+        with mock.patch.object(opener.os, "startfile", create=True) as start, \
+                mock.patch.object(opener.subprocess, "Popen") as popen:
+            self.assertEqual(opener.open_url(opener.play_link(self.movie)), 0)
+        start.assert_called_once_with(self.movie)
+        popen.assert_not_called()
+
+    def test_play_never_starts_programs_or_missing_files(self):
+        program = self.dir / "evil.bat"
+        program.write_bytes(b"")
+        with mock.patch.object(opener.os, "startfile", create=True) as start:
+            for target in [program, self.dir / "gone.mkv", self.movie.parent,
+                           Path(r"\\server\share\x.mkv")]:
+                self.assertEqual(opener.open_url(opener.play_link(target)), 1, target)
+        start.assert_not_called()
+        with self.assertRaises(ValueError):
+            opener.open_url("filmlib:play/")
+
     def test_handler_prefers_pythonw(self):
         (self.dir / "python.exe").write_bytes(b"")
         script = self.dir / "app" / "movie_library.py"

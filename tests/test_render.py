@@ -182,6 +182,20 @@ class SeriesRenderTest(unittest.TestCase):
     def card(self, out, needle):
         return next(c for c in re.findall(r'<article class="card[^"]*".*?</article>', out, re.S) if needle in c)
 
+    def test_play_link_and_file_info(self):
+        f = VideoFile(ROOT / "Crime/Heat.mkv", "Crime/Heat.mkv", 1.0, 4_700_000_000)
+        out = render_page([Section("Crime", [Group("", [f])])], {f.rel: heat()}, ROOT, GEN,
+                          sizes={str(f.path): (1920, 800)})
+        card = re.search(r'<article class="card".*?</article>', out).group(0)
+        play = unescape(re.search(r'data-play="([^"]*)"', card).group(1))
+        self.assertTrue(play.startswith("filmlib:play/"))
+        self.assertIn('data-info="1920 × 800 (1080p) · 4.38 GB"', card)
+        self.assertIn("ICONS.play+'Play</a>'", out)
+
+    def test_file_info_without_size(self):
+        out = page([(vf("Crime/Heat.mkv"), heat())])
+        self.assertNotIn("data-info=", out)
+
     def test_no_shows_keeps_the_old_page(self):
         out = page([(self.movie, heat())])
         self.assertNotIn("<h6>Series</h6>", out)

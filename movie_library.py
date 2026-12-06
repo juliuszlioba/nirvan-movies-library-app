@@ -15,6 +15,7 @@ from typing import Callable
 from mlib.env import ROOT_NAMES, default_env_files, find_api_key, find_value
 from mlib import opener, watchlist
 from mlib.library import Cache, load_overrides, merge_same_show, resolve_all, resolve_shows
+from mlib.probe import read_sizes
 from mlib.render import render_page
 from mlib.scan import build_sections, scan_videos
 from mlib.series import classify
@@ -132,7 +133,8 @@ def main(argv: list[str] | None = None, fetch: Fetch = http_get,
     shows = merge_same_show(shows, show_infos)
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    html = render_page(build_sections(movies), infos, roots, datetime.now(), shows, show_infos)
+    sizes = read_sizes(movies, cache.cache_dir, prune=not missing)
+    html = render_page(build_sections(movies), infos, roots, datetime.now(), shows, show_infos, sizes)
     out.write_text(html, encoding="utf-8")
     watchlist.write_script(out.parent, watchlist.load(out.parent))
     unmatched = sum(1 for v in movies if infos.get(v.rel) is None)
