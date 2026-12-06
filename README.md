@@ -8,6 +8,8 @@ Built for `E:\FILM` (about 900 movies, genre → decade folders). Personal use,
 local files only. Python 3.9+ standard library only, so there is nothing to install,
 and `build.py` makes a portable copy that needs no Python at all.
 
+![Film Library: poster grid with genre sidebar](docs/images/screenshot-desktop.png)
+
 **Contents:** [Features](#features) · [Setup](#setup-once) · [Usage](#usage) ·
 [Keyboard](#keyboard-shortcuts) · [Portable build](#portable-build-no-python-needed) ·
 [Matching](#how-movies-are-matched) · [Fixing a match](#fixing-a-wrong-match) ·
