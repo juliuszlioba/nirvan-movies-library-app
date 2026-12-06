@@ -1,0 +1,659 @@
+"""Render the movie library as one self-contained HTML page."""
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from html import escape
+from pathlib import Path
+from urllib.parse import quote
+
+from mlib.opener import link
+from mlib.parse import parse_filename
+from mlib.scan import Section, VideoFile
+from mlib.series import Show, episode_code, episode_title
+from mlib.tmdb import MovieInfo
+
+PLOT_LIMIT = 200
+RECENT = 50
+
+# Amber tile with a rounded play triangle; used as the favicon and the header mark.
+ICON_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true">'
+            '<rect width="32" height="32" rx="8" fill="#e8b84a"/>'
+            '<path d="M13 11v10l8.5-5z" fill="#1a1408" stroke="#1a1408" stroke-width="3" '
+            'stroke-linejoin="round"/></svg>')
+ICON_HREF = "data:image/svg+xml," + quote(ICON_SVG)
+
+CSS = """
+:root{--bg:#0f0f11;--rail:#141417;--panel:#1b1b1f;--line:#26262c;--line2:#34343b;--text:#ecebe6;--muted:#8e8c86;
+--accent:#e8b84a;--accent-ink:#1a1408;--warn:#d9776a;--r:10px;--top:64px;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden,.section.off{display:none!important}
+
+.top{position:sticky;top:0;z-index:20;height:var(--top);display:flex;align-items:center;gap:20px;padding:0 24px;
+background:rgba(15,15,17,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:226px;margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px;flex:none}
+.search{flex:1;min-width:0;max-width:560px;position:relative}
+.search input{width:100%;height:40px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--text);
+padding:0 44px 0 40px;font:inherit;transition:border-color .15s,background .15s}
+.search input::placeholder{color:var(--muted)}
+.search input:focus{outline:none;border-color:var(--accent);background:#202025}
+.search svg{position:absolute;left:14px;top:12px;width:16px;height:16px;color:var(--muted);pointer-events:none}
+.search kbd{position:absolute;right:12px;top:10px;font:600 11px/18px inherit;padding:0 6px;border-radius:5px;
+border:1px solid var(--line2);color:var(--muted);pointer-events:none}
+.search input:focus~kbd,.search input:not(:placeholder-shown)~kbd{display:none}
+.meta{margin:0 0 0 auto;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta b{color:var(--text);font-weight:600}
+.side-toggle{display:none;height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);flex:none}
+
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr)}
+.side{position:sticky;top:var(--top);height:calc(100vh - var(--top));overflow-y:auto;padding:16px 12px 40px;background:var(--rail);
+border-right:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.side h6{margin:18px 10px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.side h6:first-child{margin-top:4px}
+.side ul{list-style:none;margin:0;padding:0}
+.side a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:0 8px 8px 0;font-weight:500;color:#cfcdc6;
+transition:background .12s,color .12s}
+.side a:hover{background:var(--panel);color:var(--text)}
+.side a span{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.side a.on{background:var(--panel);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+.side a.on span{color:var(--accent)}
+.side .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.side .dot.warn{background:var(--warn)}
+.side ul ul{display:none;margin:2px 0 6px 18px;padding-left:10px;border-left:1px solid var(--line2)}
+.side li.open>ul{display:block}
+.side ul ul a{padding:4px 10px;font-size:12.5px;color:var(--muted)}
+.side ul ul a.on{box-shadow:none;background:transparent;color:var(--accent)}
+
+main{padding:0 28px 80px;min-width:0}
+.bar{position:sticky;top:var(--top);z-index:10;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 0 14px;
+background:linear-gradient(var(--bg) 85%,rgba(15,15,17,0))}
+.bar h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.bar .count{color:var(--muted);font-weight:600}
+.bar .right{margin-left:auto;display:flex;gap:10px;align-items:center}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);
+transition:background .12s,color .12s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed=true]{background:#2a2a30;color:var(--text)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.chips:empty{display:none}
+.chip{border:1px solid var(--line2);background:none;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;
+color:#cfcdc6;transition:border-color .12s,color .12s,transform .12s}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip:active{transform:scale(.97)}
+.chip span{color:var(--muted);font-weight:500;margin-left:4px}
+.chips:not(.open) .chip.extra{display:none}
+.chip.more{border-style:dashed;color:var(--muted);cursor:pointer;font-family:inherit}
+
+.section,.group{scroll-margin-top:calc(var(--top) + var(--bar,80px))}
+.section>h2{display:none;align-items:baseline;gap:10px;margin:30px 0 4px;font-size:19px;font-weight:700}
+body[data-view=all] .section>h2{display:flex}
+.section>h2 span,.group h3 span{color:var(--muted);font-weight:500;font-size:12.5px}
+.group h3{display:flex;align-items:baseline;gap:10px;margin:24px 0 14px;font-size:15px;font-weight:600}
+.group h3::after{content:"";flex:1;height:1px;background:var(--line);transform:translateY(-4px)}
+body[data-view=all] .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card,150px),1fr));gap:22px 18px;margin-top:14px}
+body[data-view=all] .group,body[data-view=all] .group .grid{display:contents}
+body[data-view=all] .group h3{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card,150px),1fr));gap:22px 18px;margin-top:14px}
+body[data-size=s]{--card:118px}
+body[data-size=l]{--card:200px}
+
+.card{min-width:0;cursor:pointer}
+.pic{position:relative;display:block;width:100%;aspect-ratio:2/3;padding:0;border:0;border-radius:var(--r);overflow:hidden;
+background:var(--panel);text-align:left;box-shadow:0 10px 24px -14px rgba(0,0,0,.8);transition:transform .2s,box-shadow .2s}
+.pic img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s}
+.card:hover .pic{transform:translateY(-2px);box-shadow:0 18px 34px -16px rgba(0,0,0,.9)}
+.card:hover .pic img{transform:scale(1.03)}
+.pic .ph{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;font-size:12px;color:var(--muted);
+background:repeating-linear-gradient(135deg,#1a1a1e 0 10px,#1e1e23 10px 20px);word-break:break-word}
+.pic .badge{position:absolute;top:8px;left:8px;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;
+background:var(--warn);color:#1a0d0a}
+.pic .badge.tv{background:var(--accent);color:var(--accent-ink)}
+.card.watch .pic::after{content:"";position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;
+background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4h10v16l-5-3.5L7 20z' fill='%231a1408'/%3E%3C/svg%3E") center/13px no-repeat;
+box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.plot{position:absolute;inset:auto 0 0;margin:0;padding:40px 10px 10px;font-size:11.5px;line-height:1.4;color:#e7e5df;
+background:linear-gradient(transparent,rgba(8,8,10,.94) 40%);opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;
+display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+.card:hover .plot,.pic:focus-visible .plot{opacity:1;transform:none}
+.card h4{margin:9px 2px 0;font-size:13px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;
+-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.card .yr{margin:1px 2px 0;font-size:12px;color:var(--muted)}
+body[data-size=s] .card .yr,body[data-size=s] .plot{display:none}
+#none{padding:80px 0;text-align:center;color:var(--muted)}
+
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:41;width:min(500px,100vw);background:#141417;border-left:1px solid var(--line2);
+transform:translateX(100%);visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s .25s;overflow-y:auto}
+body.detail .scrim{opacity:1;pointer-events:auto}
+body.detail .drawer{transform:none;visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.d-hero{position:relative;padding:22px 22px 0;display:grid;grid-template-columns:190px 1fr;gap:18px;align-items:end;overflow:hidden}
+.d-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(28px) saturate(1.2);opacity:.35;transform:scale(1.2)}
+.d-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,#141417)}
+.d-hero img,.d-hero .ph{position:relative;display:block;width:190px;aspect-ratio:2/3;border-radius:8px;object-fit:cover;box-shadow:0 14px 30px -10px #000}
+.d-poster{position:relative;padding:0;border:0;background:none;border-radius:8px;cursor:zoom-in;transition:transform .15s}
+.d-poster:hover{transform:translateY(-2px)}
+.d-poster:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.zoom{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.88);cursor:zoom-out;
+opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.zoom.on{opacity:1;visibility:visible;transition:opacity .2s}
+.zoom img{max-width:100%;max-height:100%;width:auto;height:min(90vh,calc((100vw - 48px)*1.5));aspect-ratio:2/3;object-fit:contain;
+border-radius:10px;box-shadow:0 30px 80px -20px #000;transform:scale(.96);transition:transform .2s}
+.zoom.on img{transform:none}
+.d-hero .ph{display:grid;place-items:center;background:var(--panel);color:var(--muted);font-size:12px;text-align:center;padding:8px}
+.d-hero>div:not(.d-bg){position:relative;min-width:0}
+.drawer h3{margin:0;font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.01em;word-break:break-word}
+.d-sub{margin:6px 0 0;color:var(--muted);font-size:13px}
+.d-x{position:absolute;top:12px;right:12px;z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--line2);
+background:rgba(20,20,23,.8);font-size:16px}
+.d-x:hover{border-color:var(--text)}
+.d-body{padding:22px}
+.d-plot{margin:0 0 20px;font-size:14.5px;line-height:1.6;color:#d6d4cd}
+.d-plot.none{color:var(--muted)}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:999px;font-weight:600;font-size:13.5px;
+border:1px solid var(--line2);background:var(--panel);transition:transform .12s,border-color .12s,filter .12s}
+.btn:hover{border-color:var(--text);transform:translateY(-1px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+.btn:disabled{cursor:default;transform:none;opacity:.75}
+.btn:disabled:hover{border-color:var(--accent)}
+.d-path{margin:22px 0 0;padding:12px 14px;border-radius:8px;background:var(--panel);font:12px/1.5 Consolas,monospace;color:var(--muted);
+word-break:break-all}
+.d-path b{display:block;margin-bottom:4px;font:700 11px "Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.eps{margin:24px 0 0}
+.eps details{border-top:1px solid var(--line)}
+.eps summary{display:flex;align-items:baseline;gap:10px;padding:12px 2px;font-weight:600;cursor:pointer;list-style:none}
+.eps summary::-webkit-details-marker{display:none}
+.eps summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+.eps details[open] summary::before{transform:rotate(90deg)}
+.eps summary span{margin-left:auto;color:var(--muted);font-weight:500;font-size:12.5px}
+.eps ol{list-style:none;margin:0 0 12px;padding:0}
+.eps a{display:flex;gap:12px;align-items:baseline;padding:7px 10px;border-radius:6px;color:#d6d4cd}
+.eps a:hover{background:var(--panel);color:var(--text)}
+.eps code{flex:none;min-width:58px;font:600 12px Consolas,monospace;color:var(--accent)}
+.eps a span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d-keys{display:flex;justify-content:space-between;margin-top:22px;color:var(--muted);font-size:12.5px}
+.d-keys kbd{font:600 11px inherit;padding:1px 6px;border:1px solid var(--line2);border-radius:4px}
+
+@media (max-width:960px){
+  .layout{display:block}.side-toggle{display:inline-block}.meta{display:none}.brand{min-width:0}
+  .side{position:fixed;left:0;top:var(--top);z-index:30;width:min(300px,86vw);transform:translateX(-102%);visibility:hidden;
+  transition:transform .22s,visibility 0s .22s;box-shadow:20px 0 40px rgba(0,0,0,.5)}
+  body.side-open .side{transform:none;visibility:visible;transition:transform .22s}
+}
+@media (max-width:600px){
+  .top{padding:0 16px;gap:10px}.brand span{display:none}.search kbd{display:none}
+  main{padding:0 16px 60px}.bar h1{font-size:21px}.bar .right{margin-left:0;width:100%}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;width:calc(100% + 32px)}.chip{flex:none}
+  .grid{gap:16px 12px;--card:104px}body[data-size=l]{--card:150px}body[data-size=s]{--card:84px}
+  .d-hero{grid-template-columns:130px 1fr}.d-hero img,.d-hero .ph{width:130px}.d-keys{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+"""
+
+JS = r"""
+(function(){
+  var $=function(s,r){return(r||document).querySelector(s)},$$=function(s,r){return[].slice.call((r||document).querySelectorAll(s))};
+  var q=$('#q'),title=$('#title'),count=$('#count'),chips=$('#chips'),none=$('#none'),lib=$('#lib'),
+      listView=$('#list'),listGrid=$('#list .grid'),top=$('.top'),bar=$('.bar'),side=$('.side');
+  var libCards=$$('#lib .card'),view='all',sortBy='title';
+  function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML.replace(/"/g,'&quot;');}
+  function text(el){return[].filter.call(el.childNodes,function(n){return n.nodeType===3}).map(function(n){return n.textContent}).join('').trim();}
+  function where(card){var s=card.closest('.section'),g=card.closest('.group'),h=g&&$('h3',g);
+    return card.dataset.where||(s?text($('h2',s)):'')+(h?' · '+text(h):'');}
+  function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+
+  // ---------- to-watch marks: the watch-list folder, plus movies marked here ----------
+  // Marks live in watchlist.json next to this page; library_cache/watchlist.js is its copy for the page.
+  // Changes go through filmlib:watch/... links, which the Film Library handler writes to disk.
+  var marks={};(window.FILMLIB_WATCH||[]).forEach(function(k){marks[k]=1});
+  function wkey(c){return c.dataset.imdb||c.dataset.file;}
+  function inFolder(c){return c.hasAttribute('data-watch-folder');}
+  function watched(c){return inFolder(c)||!!marks[wkey(c)];}
+  function paintWatch(){
+    $$('.card').forEach(function(c){c.classList.toggle('watch',watched(c));});
+    var a=$('.side a[href="#watch"] span');if(a)a.textContent=libCards.filter(watched).length;
+  }
+  function toggleWatch(c){
+    if(inFolder(c))return;var k=wkey(c),op=marks[k]?'remove':'add';if(op==='remove')delete marks[k];else marks[k]=1;
+    paintWatch();var a=document.createElement('a');a.href='filmlib:watch/'+op+'/'+encodeURIComponent(k);a.click();
+  }
+  paintWatch();
+
+  // ---------- sorting ----------
+  function key(c,m){return m==='year'?+(c.dataset.year||0):m==='added'?-(+c.dataset.added):c.dataset.title;}
+  function sortGrid(g,m){
+    var cards=[].slice.call(g.children);
+    cards.sort(function(a,b){var x=key(a,m),y=key(b,m);
+      if(x!==y)return x<y?-1:1;var s=a.dataset.title,t=b.dataset.title;return s<t?-1:s>t?1:0;});
+    cards.forEach(function(c){g.appendChild(c);});
+  }
+  function cmp(a,b){var x=key(a,sortBy),y=key(b,sortBy);if(x!==y)return x<y?-1:1;
+    var s=a.dataset.title,t=b.dataset.title;return s<t?-1:s>t?1:0;}
+  function doSort(){
+    $$('#lib .grid').forEach(function(g){sortGrid(g,sortBy)});
+    // "All films" flows a genre's sub-folders into one grid: order its cards across the whole genre.
+    $$('#lib .section').forEach(function(s){$$('.card',s).sort(cmp).forEach(function(c,i){c.style.order=i;});});
+    if(view==='unmatched'||view==='watch')sortGrid(listGrid,sortBy);
+  }
+  doSort();
+
+  // ---------- views: all, one genre, to watch, recently added, not identified ----------
+  function isList(){return view==='recent'||view==='unmatched'||view==='watch';}
+  function fillList(which){
+    var src=which==='recent'
+      ?libCards.slice().sort(function(a,b){return b.dataset.added-a.dataset.added}).slice(0,RECENT)
+      :which==='watch'?libCards.filter(watched)
+      :libCards.filter(function(c){return c.classList.contains('name-only')});
+    listGrid.innerHTML='';src.forEach(function(c){var k=c.cloneNode(true);k.dataset.where=where(c);k.classList.remove('hidden');k.style.order='';listGrid.appendChild(k)});
+    if(which!=='recent')sortGrid(listGrid,sortBy);
+  }
+  function route(){
+    var h=decodeURIComponent(location.hash.slice(1))||'all',target=null,m=h.match(/^(sec-\d+)(-\d+)?$/);
+    if(m&&document.getElementById(m[1])){view=m[1];if(m[2])target=document.getElementById(h);}
+    else if(h==='recent'||h==='unmatched'||h==='watch')view=h;
+    else view='all';
+    if(view!=='all'&&q.value){q.value='';}
+    document.body.dataset.view=view.indexOf('sec-')===0?'genre':view;
+    lib.classList.toggle('hidden',isList());
+    listView.classList.toggle('hidden',!lib.classList.contains('hidden'));
+    $$('#lib .section').forEach(function(s){s.classList.toggle('off',view!=='all'&&s.id!==view);});
+    if(!listView.classList.contains('hidden'))fillList(view);
+    var link=$('.side a[href="#'+view+'"]');
+    title.textContent=view==='all'?ALL:link?text(link):'';
+    filter();
+    document.body.classList.remove('side-open');
+    if(target)target.scrollIntoView();else window.scrollTo(0,0);
+    spy();
+  }
+  window.addEventListener('hashchange',function(){closeDetail(true);route();});
+
+  // ---------- search ----------
+  function filter(){
+    var t=q.value.trim().toLowerCase(),n=0,chipList=[];
+    if(t&&view!=='all'&&!isList()){history.replaceState(null,'','#all');view='all';
+      document.body.dataset.view='all';title.textContent=ALL;$$('#lib .section').forEach(function(s){s.classList.remove('off')});}
+    var cards=lib.classList.contains('hidden')?$$('.card',listGrid):libCards;
+    cards.forEach(function(c){c.classList.toggle('hidden',t!==''&&c.dataset.search.indexOf(t)<0);});
+    if(lib.classList.contains('hidden')){n=$$('.card:not(.hidden)',listGrid).length;}
+    else $$('#lib .section').forEach(function(s){
+      var vis=0,shown=!s.classList.contains('off');
+      $$('.group',s).forEach(function(g){
+        var k=$$('.card:not(.hidden)',g).length;vis+=k;g.classList.toggle('hidden',k===0);
+        var h=$('h3 span',g);if(h)h.textContent=k;
+        var gl=g.id&&$('.side a[href="#'+g.id+'"]');
+        if(gl){gl.parentNode.classList.toggle('hidden',k===0);$('span',gl).textContent=k;}
+        if(shown&&view!=='all'&&g.id&&k)chipList.push({id:g.id,name:text($('h3',g)),n:k});
+      });
+      s.classList.toggle('hidden',vis===0||!shown);$('h2 span',s).textContent=vis;
+      var link=$('.side a[href="#'+s.id+'"]');
+      if(link){link.parentNode.classList.toggle('hidden',vis===0);$('span',link).textContent=vis;}
+      if(shown){n+=vis;if(view==='all'&&vis)chipList.push({id:s.id,name:text($('h2',s)),n:vis});}
+    });
+    if(t&&view==='all')title.textContent='Search results';else if(view==='all')title.textContent=ALL;
+    count.textContent=n+' '+(n===1?NOUN[0]:NOUN[1]);
+    renderChips(chipList);
+    none.classList.toggle('hidden',n>0);
+    document.documentElement.style.setProperty('--bar',bar.offsetHeight+'px');
+    spy();
+  }
+  q.addEventListener('input',filter);
+
+  // ---------- jump chips: the biggest few, the rest behind "+N more" ----------
+  var CHIPS=8,chipsOpen=store('chipsOpen')==='1';
+  function renderChips(list){
+    var top={};list.slice().sort(function(a,b){return b.n-a.n}).slice(0,CHIPS).forEach(function(c){top[c.id]=1});
+    var extra=list.length>CHIPS?list.length-CHIPS:0;
+    chips.innerHTML=list.map(function(c){return '<a class="chip'+(top[c.id]?'':' extra')+'" href="#'+c.id+'">'+esc(c.name)+'<span>'+c.n+'</span></a>';}).join('')
+      +(extra?'<button type="button" class="chip more" aria-expanded="'+chipsOpen+'">'+(chipsOpen?'Show less':'+'+extra+' more')+'</button>':'');
+    chips.classList.toggle('open',chipsOpen);
+  }
+  chips.addEventListener('click',function(e){
+    if(!e.target.closest('.more'))return;
+    chipsOpen=!chipsOpen;store('chipsOpen',chipsOpen?'1':'0');filter();
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='/'&&document.activeElement!==q&&!e.ctrlKey&&!e.altKey){e.preventDefault();q.focus();q.select();}
+    else if(e.key==='Escape'&&document.activeElement===q&&q.value){q.value='';filter();}
+  });
+
+  // ---------- toolbar ----------
+  function press(btn){$$('button',btn.parentNode).forEach(function(b){b.setAttribute('aria-pressed',b===btn)});}
+  $$('[data-sort]').forEach(function(b){b.addEventListener('click',function(){sortBy=b.dataset.sort;press(b);doSort();});});
+  function setSize(s){var b=$('button[data-size="'+s+'"]');if(!b)return;document.body.dataset.size=s;press(b);}
+  $$('button[data-size]').forEach(function(b){b.addEventListener('click',function(){setSize(b.dataset.size);store('filmlib-size',b.dataset.size);});});
+  setSize(store('filmlib-size')||'m');
+
+  // ---------- sidebar ----------
+  $('#side-toggle').addEventListener('click',function(){var o=document.body.classList.toggle('side-open');this.setAttribute('aria-expanded',o);});
+  function setTop(){document.documentElement.style.setProperty('--top',top.offsetHeight+'px');
+    document.documentElement.style.setProperty('--bar',bar.offsetHeight+'px');}
+  setTop();window.addEventListener('resize',setTop);
+
+  var current=[],ticking=false;
+  function spy(){
+    ticking=false;
+    current.forEach(function(a){a.classList.remove('on')});current=[];
+    $$('.side li.open').forEach(function(li){li.classList.remove('open')});
+    var mark=function(a){if(a){a.classList.add('on');current.push(a);}};
+    if(isList()){mark($('.side a[href="#'+view+'"]'));return;}
+    var line=top.offsetHeight+bar.offsetHeight+30,best=null;
+    $$(view==='all'?'#lib .section:not(.hidden)':'#'+view+' .group[id]:not(.hidden)').forEach(function(el){
+      if(el.getBoundingClientRect().top<=line)best=el;});
+    if(view==='all'){mark($('.side a[href="#all"]'));if(best)mark($('.side a[href="#'+best.id+'"]'));return;}
+    var sec=$('.side a[href="#'+view+'"]');mark(sec);if(sec)sec.parentNode.classList.add('open');
+    var sub=best&&$('.side a[href="#'+best.id+'"]');mark(sub);
+    var a=sub||sec;
+    if(a&&getComputedStyle(side).position==='sticky'){var r=a.getBoundingClientRect(),sr=side.getBoundingClientRect();
+      if(r.top<sr.top||r.bottom>sr.bottom)side.scrollTop+=r.top-sr.top-sr.height/3;}
+  }
+  window.addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(spy);}},{passive:true});
+  $$('.side a').forEach(function(a){a.addEventListener('click',function(){
+    if(a.getAttribute('href')===location.hash){route();}});});
+
+  // ---------- detail drawer ----------
+  var drawer=$('#drawer'),scrim=$('#scrim'),open=null;
+  function visibleCards(){return(lib.classList.contains('hidden')?$$('.card',listGrid):libCards.filter(function(c){return c.offsetParent}))
+    .filter(function(c){return!c.classList.contains('hidden')});}
+  function show(card){
+    open=card;
+    var img=$('img',card),plot=card.dataset.plot||($('.plot',card)||{}).textContent||'',place=where(card);
+    var name=$('h4',card).textContent,year=card.dataset.year,tv=card.dataset.kind==='tv',eps=$('template.eps',card);
+    drawer.innerHTML='<button class="d-x" type="button" aria-label="Close">✕</button>'+
+      '<div class="d-hero">'+(img?'<div class="d-bg" style="background-image:url(\''+img.getAttribute('src')+'\')"></div>'+
+        '<button class="d-poster" type="button" aria-label="Enlarge poster" title="Enlarge poster"><img src="'+img.getAttribute('src')+'" alt="Poster of '+esc(name)+'"></button>':'<div class="ph">No poster</div>')+
+      '<div><h3>'+esc(name)+'</h3><p class="d-sub">'+(year||'Year unknown')+' · '+esc(place)+'</p>'+
+        (card.dataset.sub?'<p class="d-sub">'+esc(card.dataset.sub)+'</p>':'')+'</div></div>'+
+      '<div class="d-body">'+(plot?'<p class="d-plot">'+esc(plot)+'</p>':
+        '<p class="d-plot none">'+(card.classList.contains('name-only')?(tv?'TMDb could not identify this series. Add its folder to overrides.json as "tv:<id>" to fetch its poster and plot.':'TMDb could not identify this file. Add it to overrides.json to fetch its poster and plot.'):'No plot on TMDb.')+'</p>')+
+      '<div class="acts">'+(card.dataset.imdb?'<a class="btn primary" href="https://www.imdb.com/title/'+card.dataset.imdb+'/" target="_blank" rel="noopener">Open on IMDb ↗</a>':'')+
+      '<a class="btn" href="'+esc(card.dataset.open)+'" title="Show in Explorer">Open folder</a>'+
+      '<button class="btn" type="button" id="copy">Copy path</button>'+
+      '<button class="btn" type="button" id="watch"></button></div>'+
+      (eps?'<div class="eps">'+eps.innerHTML+'</div>':'')+
+      '<div class="d-path"><b>'+(tv?'Folder':'File')+'</b>'+esc(card.dataset.file)+'</div>'+
+      '<div class="d-keys"><span><kbd>←</kbd> previous</span><span><kbd>Esc</kbd> close</span><span>next <kbd>→</kbd></span></div></div>';
+    document.body.classList.add('detail');drawer.setAttribute('aria-hidden','false');
+    $('.d-x',drawer).addEventListener('click',function(){closeDetail()});
+    var dp=$('.d-poster',drawer);if(dp)dp.addEventListener('click',function(){openZoom(img.getAttribute('src'),name);});
+    paintButton();$('#watch').addEventListener('click',function(){toggleWatch(card);paintButton();});
+    $('#copy').addEventListener('click',function(){var b=this,p=card.dataset.file;
+      function done(){b.textContent='Copied';}
+      if(navigator.clipboard)navigator.clipboard.writeText(p).then(done,fallback);else fallback();
+      function fallback(){var t=document.createElement('textarea');t.value=p;document.body.appendChild(t);t.select();
+        try{document.execCommand('copy');done();}catch(e){}t.remove();}});
+    $('.d-x',drawer).focus();
+  }
+  function paintButton(){var b=$('#watch'),c=open;if(!b||!c)return;var on=watched(c);
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=inFolder(c);
+    b.textContent=inFolder(c)?'In the watch-list folder':on?'✓ To watch':'+ To watch';
+    b.title=inFolder(c)?'Move the file out of the folder to take it off the list':'Toggle with W';}
+  function closeDetail(quiet){if(!open)return;var c=open;open=null;document.body.classList.remove('detail');
+    drawer.setAttribute('aria-hidden','true');if(!quiet){var b=$('.pic',c);if(b)b.focus();}}
+  scrim.addEventListener('click',function(){closeDetail()});
+  var zoom=$('#zoom');
+  function openZoom(src,name){zoom.innerHTML='<img src="'+src+'" alt="Poster of '+esc(name)+'">';
+    zoom.classList.add('on');zoom.setAttribute('aria-hidden','false');zoom.focus();}
+  function zoomed(){return zoom.classList.contains('on');}
+  function closeZoom(){zoom.classList.remove('on');zoom.setAttribute('aria-hidden','true');var b=$('.d-poster',drawer);if(b)b.focus();}
+  zoom.addEventListener('click',closeZoom);
+  document.addEventListener('click',function(e){var c=e.target.closest('.card');if(c&&!e.target.closest('a'))show(c);});
+  document.addEventListener('keydown',function(e){
+    if(!open)return;
+    if(zoomed()){if(e.key==='Escape'||e.key==='Enter'||e.key===' '){e.preventDefault();closeZoom();}return;}
+    if(e.key==='Escape')closeDetail();
+    else if((e.key==='w'||e.key==='W')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){toggleWatch(open);paintButton();}
+    else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var l=visibleCards(),i=l.indexOf(open);
+      var n=l[i+(e.key==='ArrowRight'?1:-1)];if(n){show(n);n.scrollIntoView({block:'nearest'});}}
+  });
+
+  route();
+})();
+"""
+
+
+def _trim(text: str, limit: int = PLOT_LIMIT) -> str:
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" ,.;:—-") + "…"
+
+
+DECADE_HEADING = re.compile(r"^(?P<lead>.*?)\s*\[(?P<inner>[^\]]*\d0'?s[^\]]*)\]$")
+WATCH_LIST = re.compile(r"watch", re.I)
+
+
+def _short_heading(heading: str) -> str:
+    """Sidebar label: "Crime & Thriller [1980's]" -> "1980's"; deeper paths keep their last part."""
+    last = heading.split(" › ")[-1]
+    m = DECADE_HEADING.match(last)
+    return m.group("inner") if m else last
+
+
+def _label(name: str) -> str:
+    """"[To-Be-Watched List]" -> "To-Be-Watched List"; "[Comedy]" -> "Comedy"."""
+    return name[1:-1] if name.startswith("[") and name.endswith("]") else name
+
+
+def _title_year(v: VideoFile, info: MovieInfo | None) -> tuple[str, int | None]:
+    if info:
+        return info.title, info.year
+    parsed = parse_filename(v.path.stem, v.path.parent.name)
+    return parsed.titles[0], parsed.year
+
+
+def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False) -> str:
+    title, year = _title_year(v, info)
+    search = f"{title} {v.path.stem}".lower()
+    attrs = (f'data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(v.mtime)}" '
+             f'data-search="{escape(search)}" data-file="{escape(str(v.path))}" data-open="{escape(link(v.path))}"')
+    if watch_folder:
+        attrs += " data-watch-folder"
+    if info is None:
+        name = v.path.stem
+        return (f'<article class="card name-only" {attrs}>'
+                f'<button class="pic" type="button" aria-label="{escape(name)}, details">'
+                f'<span class="ph">{escape(name)}</span><span class="badge">Not identified</span></button>'
+                f'<h4>{escape(name)}</h4><p class="yr">{year or "—"}</p></article>')
+    if info.imdb_id:
+        attrs += f' data-imdb="{escape(info.imdb_id)}"'
+    plot = ""
+    if info.overview:
+        short = _trim(info.overview)
+        full = " ".join(info.overview.split())
+        if short != full:
+            attrs += f' data-plot="{escape(full)}"'
+        plot = f'<span class="plot">{escape(short)}</span>'
+    art = (f'<img src="{escape(info.poster)}" loading="lazy" alt="">' if info.poster
+           else f'<span class="ph">{escape(title)}</span>')
+    label = f"{title} ({year})" if year else title
+    return (f'<article class="card" {attrs}>'
+            f'<button class="pic" type="button" aria-label="{escape(label)}, details">{art}{plot}</button>'
+            f'<h4>{escape(title)}</h4><p class="yr">{year or "—"}</p></article>')
+
+
+def _show_folder(show: Show) -> Path:
+    """Absolute path of the show's (first) folder."""
+    folder = show.folders[0] if show.folders else ""
+    v = next((e.file for e in show.episodes if not folder or e.file.rel.startswith(folder + "/")),
+             show.episodes[0].file)
+    root = v.path.parents[len(Path(v.rel).parts) - 1]
+    return root / folder if folder else v.path.parent
+
+
+def _episodes_html(show: Show) -> str:
+    groups: dict[str, list] = {}
+    for e in show.episodes:
+        groups.setdefault(e.group, []).append(e)
+    out = []
+    for i, (name, eps) in enumerate(groups.items()):
+        rows = []
+        for e in eps:
+            title = episode_title(e.file.path.stem) or (f"Episode {e.number}" if e.number is not None
+                                                        else e.file.path.stem)
+            rows.append(f'<li><a href="{escape(link(e.file.path))}" title="{escape(e.file.path.name)}">'
+                        f'<code>{episode_code(e) or "·"}</code><span>{escape(title)}</span></a></li>')
+        out.append(f'<details{" open" if i == 0 else ""}><summary>{escape(name)}<span>{len(eps)}</span></summary>'
+                   f'<ol>{"".join(rows)}</ol></details>')
+    return "".join(out)
+
+
+def _show_card(show: Show, info: MovieInfo | None) -> str:
+    title, year = (info.title, info.year) if info else (show.name, show.year)
+    folder = _show_folder(show)
+    files = len(show.episodes)
+    numbered = len({(e.season, e.number) for e in show.episodes if e.number is not None})
+    sub = []
+    if info and info.seasons:
+        sub.append(f"{info.seasons} season{'s' if info.seasons != 1 else ''}"
+                   + (f", {info.episode_total} episodes" if info.episode_total else "") + " on TMDb")
+    sub.append(f"{files} file{'s' if files != 1 else ''} here")
+    if len(show.folders) > 1:
+        sub.append(f"in {len(show.folders)} folders")
+    search = " ".join([title, show.name, *show.folders]).lower()
+    added = max(e.file.mtime for e in show.episodes)
+    attrs = (f'data-kind="tv" data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(added)}" '
+             f'data-search="{escape(search)}" data-file="{escape(str(folder))}" data-open="{escape(link(folder))}" '
+             f'data-sub="{escape(" · ".join(sub))}"')
+    count = f"{numbered or files} episode{'s' if (numbered or files) != 1 else ''}"
+    yr = f"{year} · {count}" if year else count
+    template = f'<template class="eps">{_episodes_html(show)}</template>'
+    if info is None:
+        return (f'<article class="card name-only" {attrs}>'
+                f'<button class="pic" type="button" aria-label="{escape(title)}, series, details">'
+                f'<span class="ph">{escape(title)}</span><span class="badge">Series · not identified</span></button>'
+                f'<h4>{escape(title)}</h4><p class="yr">{escape(yr)}</p>{template}</article>')
+    if info.imdb_id:
+        attrs += f' data-imdb="{escape(info.imdb_id)}"'
+    plot = ""
+    if info.overview:
+        short = _trim(info.overview)
+        full = " ".join(info.overview.split())
+        if short != full:
+            attrs += f' data-plot="{escape(full)}"'
+        plot = f'<span class="plot">{escape(short)}</span>'
+    art = (f'<img src="{escape(info.poster)}" loading="lazy" alt="">' if info.poster
+           else f'<span class="ph">{escape(title)}</span>')
+    return (f'<article class="card" {attrs}>'
+            f'<button class="pic" type="button" aria-label="{escape(title)}, series, details">{art}'
+            f'<span class="badge tv">Series</span>{plot}</button>'
+            f'<h4>{escape(title)}</h4><p class="yr">{escape(yr)}</p>{template}</article>')
+
+
+def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
+                roots: Path | list[Path], generated: datetime,
+                shows: list[Show] | None = None, show_infos: dict[str, MovieInfo | None] | None = None) -> str:
+    """`shows` go on their own Series shelf; `show_infos` is keyed by show key."""
+    shows, show_infos = shows or [], show_infos or {}
+    all_files = [v for s in sections for g in s.groups for v in g.files]
+    unmatched = sum(1 for v in all_files if infos.get(v.rel) is None) + sum(1 for s in shows if show_infos.get(s.key) is None)
+    total = len(all_files) + len(shows)
+
+    # The first folder named like a watch list ("[To-Be-Watched List]") seeds the to-watch view.
+    watch_section = next((s for s in sections if WATCH_LIST.search(s.name)), None)
+    watch_label = escape(_label(watch_section.name)) if watch_section else "To watch"
+    watch_count = sum(len(g.files) for g in watch_section.groups) if watch_section else 0
+
+    genre_links, body = [], []
+    for n, s in enumerate(sections, 1):
+        count = sum(len(g.files) for g in s.groups)
+        in_watch = s is watch_section
+        sub_links, groups = [], []
+        for m, g in enumerate(s.groups, 1):
+            ordered = sorted(g.files, key=lambda v: _title_year(v, infos.get(v.rel))[0].lower())
+            cards = "".join(_card(v, infos.get(v.rel), in_watch) for v in ordered)
+            if g.heading:
+                short = escape(_short_heading(g.heading))
+                sub_links.append(f'<li><a href="#sec-{n}-{m}">{short} <span>{len(g.files)}</span></a></li>')
+                groups.append(f'<div class="group" id="sec-{n}-{m}"><h3>{short} <span>{len(g.files)}</span></h3>'
+                              f'<div class="grid">{cards}</div></div>')
+            else:
+                groups.append(f'<div class="group"><div class="grid">{cards}</div></div>')
+        sub = f'<ul>{"".join(sub_links)}</ul>' if sub_links else ""
+        name = escape(_label(s.name))
+        if not in_watch:
+            genre_links.append(f'<li><a href="#sec-{n}">{name} <span>{count}</span></a>{sub}</li>')
+        body.append(f'<section class="section" id="sec-{n}"><h2>{name} <span>{count}</span></h2>'
+                    f'<div class="groups">{"".join(groups)}</div></section>')
+
+    series_link = ""
+    if shows:
+        n = len(sections) + 1
+        ordered = sorted(shows, key=lambda sh: (show_infos.get(sh.key).title if show_infos.get(sh.key)
+                                                else sh.name).lower())
+        cards = "".join(_show_card(sh, show_infos.get(sh.key)) for sh in ordered)
+        series_link = f'<h6>Series</h6><ul><li><a href="#sec-{n}">All series <span>{len(shows)}</span></a></li></ul>'
+        body.append(f'<section class="section" id="sec-{n}"><h2>Series <span>{len(shows)}</span></h2>'
+                    f'<div class="groups"><div class="group"><div class="grid">{cards}</div></div></div></section>')
+
+    all_label = "All titles" if shows else "All films"
+    noun = '["title","titles"]' if shows else '["film","films"]'
+    library = (f'<li><a href="#all">{all_label} <span>{total}</span></a></li>'
+               + f'<li><a href="#watch"><i class="dot"></i>{watch_label} <span>{watch_count}</span></a></li>'
+               + f'<li><a href="#recent">Recently added <span>{min(RECENT, total)}</span></a></li>'
+               + (f'<li><a href="#unmatched"><i class="dot warn"></i>Not identified <span>{unmatched}</span></a></li>'
+                  if unmatched else ""))
+    episodes = sum(len(sh.episodes) for sh in shows)
+    series = (f"<b>{len(shows)}</b> series ({episodes} files) · " if shows else "")
+    meta = (f"<b>{len(all_files)}</b> movies · {series}<b>{unmatched}</b> not matched · "
+            f"generated {generated:%Y-%m-%d %H:%M}")
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film Library</title>
+<link rel="icon" type="image/svg+xml" href="{ICON_HREF}">
+<style>{CSS}</style>
+</head>
+<body data-view="all" data-size="m">
+<header class="top">
+<button id="side-toggle" class="side-toggle" type="button" aria-expanded="false" aria-controls="side">Genres</button>
+<div class="brand">{ICON_SVG}<span>Film Library</span></div>
+<label class="search">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+<input id="q" type="search" placeholder="Search {total} {'titles' if shows else 'films'} by title or file name" aria-label="Search titles">
+<kbd>/</kbd>
+</label>
+<p class="meta">{meta}</p>
+</header>
+<div class="layout">
+<aside class="side" id="side" aria-label="Folders"><nav>
+<h6>Library</h6><ul>{library}</ul>
+<h6>Genres</h6><ul>{"".join(genre_links)}</ul>
+{series_link}
+</nav></aside>
+<main>
+<div class="bar">
+<h1 id="title">{all_label}</h1><span class="count" id="count"></span>
+<div class="right">
+<div class="seg" role="group" aria-label="Sort"><button type="button" data-sort="title" aria-pressed="true">A–Z</button><button type="button" data-sort="year" aria-pressed="false">Year</button><button type="button" data-sort="added" aria-pressed="false">Newest</button></div>
+<div class="seg" role="group" aria-label="Poster size"><button type="button" data-size="s" aria-pressed="false">S</button><button type="button" data-size="m" aria-pressed="true">M</button><button type="button" data-size="l" aria-pressed="false">L</button></div>
+</div>
+<nav class="chips" id="chips" aria-label="Jump to"></nav>
+</div>
+<div id="lib">{"".join(body)}</div>
+<section id="list" class="hidden"><div class="grid"></div></section>
+<p id="none" class="hidden">No movies match your search.</p>
+</main>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Movie details" aria-hidden="true"></aside>
+<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Poster" aria-hidden="true" tabindex="-1"></div>
+<script src="library_cache/watchlist.js"></script>
+<script>var RECENT={RECENT},ALL="{all_label}",NOUN={noun};{JS}</script>
+</body>
+</html>
+"""

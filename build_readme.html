@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film Library — Read me</title>
+<style>
+:root{
+  --bg:#f7f5f0;--panel:#fffdf8;--ink:#1d1b18;--muted:#6b665d;--line:#e3ddd1;
+  --accent:#b8650f;--accent-soft:#f6e7d3;--code:#efe9dd;--warn:#8a3b12;--warn-bg:#fbeadf;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#141310;--panel:#1c1a16;--ink:#ece7dc;--muted:#a39c8e;--line:#2f2b24;
+    --accent:#f0a24a;--accent-soft:#33261a;--code:#26231d;--warn:#f3b08a;--warn-bg:#35221a}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:48px 24px 80px;display:grid;grid-template-columns:210px 1fr;gap:56px}
+nav{position:sticky;top:24px;align-self:start;font-size:14px}
+nav b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+nav a{display:block;padding:4px 0 4px 12px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none}
+nav a:hover{color:var(--ink);border-color:var(--accent)}
+main{min-width:0}
+header{margin-bottom:40px}
+.eyebrow{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:40px;line-height:1.1;margin:6px 0 12px;letter-spacing:-.02em}
+.lede{font-size:18px;color:var(--muted);max-width:60ch;margin:0}
+h2{font-size:24px;margin:56px 0 14px;letter-spacing:-.01em;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17px;margin:28px 0 8px}
+p,li{max-width:68ch}
+a{color:var(--accent)}
+code,kbd{font:13.5px/1.4 Consolas,"Cascadia Mono",monospace}
+code{background:var(--code);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+kbd{display:inline-block;min-width:24px;text-align:center;padding:1px 7px;border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:5px;background:var(--panel)}
+pre{background:var(--code);padding:14px 16px;border-radius:8px;overflow-x:auto;margin:12px 0}
+pre code{background:none;padding:0}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td:first-child{white-space:nowrap}
+.steps{counter-reset:s;list-style:none;padding:0;margin:20px 0}
+.steps li{counter-increment:s;position:relative;padding:0 0 18px 48px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;
+  display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:700}
+.steps strong{display:block}
+.note{background:var(--accent-soft);border-left:3px solid var(--accent);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0}
+.warn{background:var(--warn-bg);border-left:3px solid var(--warn);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0}
+.note p,.warn p{margin:0}
+dl.faq dt{font-weight:600;margin-top:18px}
+dl.faq dd{margin:4px 0 0;color:var(--ink)}
+footer{margin-top:64px;color:var(--muted);font-size:14px}
+@media (max-width:820px){
+  .wrap{grid-template-columns:1fr;gap:24px;padding:32px 16px 64px}
+  nav{position:static;display:flex;flex-wrap:wrap;gap:6px}
+  nav b{width:100%;margin:0}
+  nav a{border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+  h1{font-size:32px}
+  td:first-child{white-space:normal}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Contents">
+  <b>Contents</b>
+  <a href="#start">Quick start</a>
+  <a href="#page">Using the page</a>
+  <a href="#keys">Keyboard</a>
+  <a href="#watch">To-watch list</a>
+  <a href="#settings">Settings (.env)</a>
+  <a href="#options">Run options</a>
+  <a href="#fix">Fixing a wrong match</a>
+  <a href="#files">What's in this folder</a>
+  <a href="#move">Moving &amp; updating</a>
+  <a href="#trouble">Troubleshooting</a>
+  <a href="#remove">Uninstalling</a>
+</nav>
+
+<main>
+<header>
+  <div class="eyebrow">Read me</div>
+  <h1>Film Library</h1>
+  <p class="lede">Turns your movie folders into one page in the browser: a poster for every film,
+  a short plot, an IMDb link and a button that opens the movie's folder. Everything it needs,
+  including its own copy of Python, is in this folder. Nothing has to be installed.</p>
+</header>
+
+<section id="start">
+<h2>Quick start</h2>
+<ol class="steps">
+  <li><strong>Double-click <code>run.bat</code>.</strong>
+    It scans the movie folder, updates <code>library.html</code> and opens it in your browser.
+    A black window shows progress and closes by itself.</li>
+  <li><strong>Browse.</strong>
+    Pick a genre on the left, hover a poster for its plot, click it for details.</li>
+  <li><strong>Run it again after adding movies.</strong>
+    Only new or renamed files are looked up, so it takes a second or two. The first run on a new
+    library makes about 2,000 requests and takes a few minutes.</li>
+</ol>
+<div class="note"><p>The first time you click <b>Open folder</b> or <b>+ To watch</b>, the browser asks
+something like <i>“Open Film Library?”</i>. Tick <b>Always allow</b> and click <b>Open</b>.</p></div>
+</section>
+
+<section id="page">
+<h2>Using the page</h2>
+<h3>Sidebar</h3>
+<ul>
+  <li><b>All films</b>, <b>To watch</b>, <b>Recently added</b> (newest 50) and <b>Not identified</b>.</li>
+  <li>One entry per genre (top-level folder) with a movie count. Clicking a genre shows only that
+    genre; its decades open underneath, highlight as you scroll and appear as jump buttons above the grid.</li>
+  <li><b>Series</b>: every TV series in one place (see <a href="#series">TV series</a>).</li>
+  <li>On a narrow window the sidebar hides behind the <b>Genres</b> button.</li>
+  <li>Every view has its own address (for example <code>library.html#sec-6</code>), so the browser's
+    Back button and bookmarks work.</li>
+</ul>
+<h3>Posters</h3>
+<ul>
+  <li>Each card shows the poster, title and year. Hover it for the plot.</li>
+  <li><b>S</b>, <b>M</b>, <b>L</b> change the poster size; the choice is remembered.</li>
+  <li><b>Search</b> by title or file name, <b>sort</b> by title, year or newest.</li>
+  <li>An amber bookmark on a poster means it is on the to-watch list.</li>
+</ul>
+<h3>Details panel</h3>
+<p>Click a movie to see the full plot and these buttons:</p>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td>Open on IMDb</td><td>Opens the movie's IMDb page.</td></tr>
+  <tr><td>Open folder</td><td>Opens Windows Explorer with the movie file selected. It never plays or runs the file.
+    If the file was moved or renamed since the page was built, the nearest folder that still exists opens.</td></tr>
+  <tr><td>Copy path</td><td>Copies the full path of the movie file.</td></tr>
+  <tr><td>+ To watch</td><td>Adds the movie to the to-watch list, or removes it.</td></tr>
+</table>
+<p>Click the poster in the panel to see it full size.</p>
+<p>Movies TMDb couldn't identify still appear, marked <i>Not identified</i>, under their file name,
+with Open folder and Copy path.</p>
+<h3 id="series">TV series</h3>
+<p>Episode files (<code>S01E02</code>, <code>1x02</code>, <code>Episode 01</code>, or three or more numbered
+files like <code>01_Asteroid_Blues.mkv</code> in one folder) become one card per show, marked <b>Series</b>,
+on the <b>Series</b> shelf. A show split over several folders (<code>Season 1</code>, <code>Season 2</code>…) is
+one card. Its details panel lists the episodes by season; click one to open Explorer with that file selected.
+Movies kept inside a series folder (for example <code>Movie (2005)</code>) stay movies.</p>
+</section>
+
+<section id="keys">
+<h2>Keyboard</h2>
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><kbd>/</kbd></td><td>Jump to search</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Clear the search, close the details panel or the full-size poster</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next movie in the details panel</td></tr>
+  <tr><td><kbd>W</kbd></td><td>Add to or remove from the to-watch list (details panel open)</td></tr>
+</table>
+</section>
+
+<section id="watch">
+<h2>To-watch list</h2>
+<ul>
+  <li>Click <b>+ To watch</b> in a movie's details, or press <kbd>W</kbd>. The <b>To watch</b> entry in the sidebar lists them all.</li>
+  <li>Marks are saved in <code>watchlist.json</code> in this folder, so they survive re-runs and work in any browser.</li>
+  <li>Movies inside a <code>[To-Be-Watched List]</code> folder are always on the list. To take one off, move its file out of that folder.</li>
+  <li><code>watchlist.json</code> is a plain list of IMDb ids (or file paths for movies TMDb couldn't identify).
+    You can edit it in Notepad; the next run picks it up.</li>
+</ul>
+</section>
+
+<section id="settings">
+<h2>Settings (<code>.env</code>)</h2>
+<p>Open <code>.env</code> in this folder with Notepad. It holds two lines:</p>
+<pre><code>TMDB_API_KEY=your-key-here
+FILM_DIR=E:\FILM</code></pre>
+<table>
+  <tr><th>Setting</th><th>Meaning</th></tr>
+  <tr><td><code>TMDB_API_KEY</code></td><td>Your key from <a href="https://www.themoviedb.org/settings/api">themoviedb.org → Settings → API</a>.
+    The <i>API Key</i> or the <i>API Read Access Token</i> both work. <code>TMDB_KEY</code> and <code>TMDB_TOKEN</code> are accepted too.</td></tr>
+  <tr><td><code>FILM_DIR</code></td><td>The folder to scan. For several, separate them with <code>;</code>,
+    e.g. <code>FILM_DIR=E:\FILM;F:\MOVIES</code>.</td></tr>
+</table>
+<h3>Several folders</h3>
+<ul>
+  <li>Genre folders with the same name are merged into one section, and so are their decade folders.
+    Open folder still goes to the drive the file is on.</li>
+  <li>A missing folder (an unplugged drive) is skipped with a warning. Its lookups are kept, so nothing is
+    looked up again when it is back.</li>
+</ul>
+<h3>How folders become sections</h3>
+<p>Each top-level folder is a genre in the sidebar; deeper folders (decades, collections) become
+sub-headings. A folder named after a single movie, like <code>Australia (2008)</code>, is folded into its parent.
+Folders named <code>EXTRAS</code>, <code>Sample(s)</code>, <code>Trailers</code> or <code>Featurettes</code> are skipped,
+as are files named like <code>sample.mkv</code> or <code>movie-trailer.mkv</code>. Only video files count:
+<code>.mkv .mp4 .avi .mov .wmv .m4v .mpg .mpeg .ts .m2ts .webm .flv .vob</code>.</p>
+</section>
+
+<section id="options">
+<h2>Run options</h2>
+<p>For these, open a terminal in this folder (in Explorer: type <code>cmd</code> in the address bar and press Enter).</p>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>run.bat</code></td><td>Same as double-clicking.</td></tr>
+  <tr><td><code>run.bat --refresh</code></td><td>Ignores the cache and looks every movie up again.</td></tr>
+  <tr><td><code>run.bat "D:\Other Movies"</code></td><td>Scans a different folder this time instead of <code>FILM_DIR</code>.</td></tr>
+  <tr><td><code>run.bat "E:\FILM" "F:\MOVIES"</code></td><td>Scans several folders this time.</td></tr>
+  <tr><td><code>run.bat --dry-run</code></td><td>Only lists which files count as movies and which as series. Looks nothing up, changes nothing.</td></tr>
+  <tr><td><code>run.bat --api-key KEY</code></td><td>Uses this TMDb key instead of the one in <code>.env</code>.</td></tr>
+  <tr><td><code>set NO_OPEN=1 &amp; run.bat</code></td><td>Updates the page without opening the browser.</td></tr>
+</table>
+</section>
+
+<section id="fix">
+<h2>Fixing a wrong match</h2>
+<p>The title and year are read from the file name, then looked up on
+<a href="https://www.themoviedb.org/">TMDb</a>. If a movie shows the wrong poster or none:</p>
+<ol>
+  <li>Find the right film on themoviedb.org. The number in its address is its id:
+    <code>themoviedb.org/movie/949-heat</code> → <code>949</code>.</li>
+  <li>Add it to <code>overrides.json</code> in this folder, keyed by the file's path inside the movie folder:</li>
+</ol>
+<pre><code>{
+  "Crime &amp; Thriller/Crime &amp; Thriller [1990's]/Heat (1995) Mann, Michael [1080p].mp4": 949,
+  "Martial Arts/Musashi Miyamoto (1954)": 12345,
+  "Science Fiction/Some Fan Edit.mkv": null
+}</code></pre>
+<ul>
+  <li>Use <code>/</code> or <code>\\</code> between folders (a single <code>\</code> is not valid in JSON).</li>
+  <li>A folder key applies to every file in it; a file key wins over a folder key.</li>
+  <li><code>null</code> shows the file by name only and never looks it up.</li>
+  <li>For a <b>series</b>, write <code>"tv:</code><i>id</i><code>"</code> with the id from its address
+    (<code>themoviedb.org/tv/1890-roughnecks…</code> → <code>"ROUGHNECKS": "tv:1890"</code>), keyed by the series folder.
+    Everything in that folder then counts as that series.</li>
+  <li>Run <code>run.bat</code> again. Only the changed entries are fetched.</li>
+</ul>
+<p>Renaming a file with a typo (<code>Donnie Brascoe</code> → <code>Donnie Brasco</code>) and re-running works too.</p>
+</section>
+
+<section id="files">
+<h2>What's in this folder</h2>
+<table>
+  <tr><th>File / folder</th><th>What it is</th><th>Yours?</th></tr>
+  <tr><td><code>run.bat</code></td><td>Double-click to update and open the library.</td><td>—</td></tr>
+  <tr><td><code>library.html</code></td><td>The page itself. Open it any time; it works offline.</td><td>generated</td></tr>
+  <tr><td><code>.env</code></td><td>Your TMDb key and movie folder(s).</td><td>yes</td></tr>
+  <tr><td><code>overrides.json</code></td><td>Manual match fixes.</td><td>yes</td></tr>
+  <tr><td><code>watchlist.json</code></td><td>Movies marked to watch.</td><td>yes</td></tr>
+  <tr><td><code>library_cache\</code></td><td>Saved posters and lookups (<code>cache.json</code>, <code>posters\</code>, <code>watchlist.js</code>). Delete it to start fresh.</td><td>generated</td></tr>
+  <tr><td><code>python\</code></td><td>A private copy of Python used only by this folder.</td><td>—</td></tr>
+  <tr><td><code>app\</code></td><td>The program (<code>movie_library.py</code> and <code>mlib\</code>).</td><td>—</td></tr>
+  <tr><td><code>README.html</code>, <code>README.txt</code></td><td>This guide, and a short plain-text version.</td><td>—</td></tr>
+</table>
+<p>Files marked <i>yes</i> are never overwritten when the folder is rebuilt.</p>
+</section>
+
+<section id="move">
+<h2>Moving, copying &amp; updating</h2>
+<ul>
+  <li>The folder runs on any 64-bit Windows PC. Copy it anywhere (another drive, a USB stick, another PC)
+    and double-click <code>run.bat</code> once there, so Open folder points to the new place.</li>
+  <li>On another PC, check <code>FILM_DIR</code> in <code>.env</code> matches where the movies are.</li>
+  <li>To get a newer version of the program, re-run <code>python build.py</code> in the project folder.
+    It replaces <code>python\</code>, <code>app\</code>, <code>run.bat</code> and the read-me files only.</li>
+</ul>
+<div class="warn"><p><b>Don't share this folder as is.</b> <code>.env</code> contains your personal TMDb key.
+Delete it (or the key line) before giving the folder to someone else.</p></div>
+</section>
+
+<section id="trouble">
+<h2>Troubleshooting</h2>
+<dl class="faq">
+  <dt>“error: no TMDb API key”</dt>
+  <dd>Put <code>TMDB_API_KEY=...</code> in <code>.env</code>. Get a free key at
+    <a href="https://www.themoviedb.org/settings/api">themoviedb.org/settings/api</a>.</dd>
+  <dt>“TMDb rejected the key” / “Check the key”</dt>
+  <dd>The key is wrong or was revoked. Copy it again from the TMDb settings page, with no spaces or quotes.</dd>
+  <dt>“error: folder not found”</dt>
+  <dd>The drive is unplugged or <code>FILM_DIR</code> is wrong. Plug in the drive or fix the path in <code>.env</code>.</dd>
+  <dt>“warning: TMDb unreachable”</dt>
+  <dd>No internet. The page is still built from saved data; new movies are looked up on the next run.</dd>
+  <dt>Open folder or + To watch does nothing</dt>
+  <dd>Double-click <code>run.bat</code> again (this registers the link for your Windows user), then reload the page.
+    If the browser asked and you clicked <i>Cancel</i>, click again and choose <b>Open</b>.
+    “couldn't register filmlib: links” in the black window means Windows refused the registration.</dd>
+  <dt>A movie has the wrong poster</dt>
+  <dd>See <a href="#fix">Fixing a wrong match</a>.</dd>
+  <dt>The black window says “Something went wrong”</dt>
+  <dd>Read the line starting with <code>error:</code> above it; it says what to fix. The window stays open until you press a key.</dd>
+</dl>
+</section>
+
+<section id="remove">
+<h2>Uninstalling</h2>
+<ol>
+  <li>Delete this folder.</li>
+  <li>Remove the link registration (optional) from a terminal:
+    <pre><code>reg delete HKCU\Software\Classes\filmlib /f</code></pre></li>
+</ol>
+<p>Nothing else was installed. No admin rights were ever used.</p>
+</section>
+
+<footer>Movie data and posters from <a href="https://www.themoviedb.org/">TMDb</a>.
+This product uses the TMDb API but is not endorsed or certified by TMDb.</footer>
+</main>
+</div>
+</body>
+</html>

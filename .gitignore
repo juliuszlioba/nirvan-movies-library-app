@@ -1,0 +1,8 @@
+library_cache/
+library.html
+__pycache__/
+.env
+build/
+.build-cache/
+.taste-skill/
+mockups/shots/

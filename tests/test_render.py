@@ -1,0 +1,221 @@
+import re
+import unittest
+from datetime import datetime
+from html import escape, unescape
+from pathlib import Path
+
+from mlib.opener import link, parse
+from mlib.render import render_page
+from mlib.scan import Group, Section, VideoFile
+from mlib.tmdb import MovieInfo
+
+ROOT = Path("E:/FILM")
+GEN = datetime(2026, 12, 5, 18, 30)
+
+
+def vf(rel: str, mtime: float = 1700000000.0) -> VideoFile:
+    return VideoFile(ROOT / rel, rel, mtime)
+
+
+def heat(**kw) -> MovieInfo:
+    base = dict(tmdb_id=949, title="Heat", year=1995, overview="A heist.", imdb_id="tt0113277",
+                poster_path="/heat.jpg", poster="library_cache/posters/949.jpg")
+    return MovieInfo(**{**base, **kw})
+
+
+def page(files_infos, sections=None):
+    files = [f for f, _ in files_infos]
+    sections = sections or [Section("Crime", [Group("", files)])]
+    return render_page(sections, {f.rel: i for f, i in files_infos}, ROOT, GEN)
+
+
+class RenderTest(unittest.TestCase):
+    def test_card_matched(self):
+        f = vf("Crime/Heat (1995) Mann, Michael [1080p].mp4")
+        out = page([(f, heat())])
+        card = re.search(r'<article class="card".*?</article>', out).group(0)
+        self.assertIn('src="library_cache/posters/949.jpg"', card)
+        self.assertIn('loading="lazy"', card)
+        self.assertIn("<h4>Heat</h4>", card)
+        self.assertIn('<p class="yr">1995</p>', card)
+        self.assertIn('aria-label="Heat (1995), details"', card)
+        self.assertIn('data-imdb="tt0113277"', card)
+        self.assertIn(f'data-open="{escape(link(f.path))}"', card)
+        self.assertIn(f'data-file="{escape(str(f.path))}"', card)
+
+    def test_card_unmatched(self):
+        f = vf("Crime/Obscure Thing (1971) Someone, A.mp4")
+        out = page([(f, None)])
+        card = re.search(r'<article class="card name-only".*?</article>', out).group(0)
+        self.assertIn("<h4>Obscure Thing (1971) Someone, A</h4>", card)  # file name only
+        self.assertNotIn("<img", card)
+        self.assertNotIn("data-imdb", card)
+        self.assertIn("Not identified", card)
+        self.assertIn(escape(link(f.path)), card)
+        self.assertIn('href="#unmatched"', out)
+
+    def test_missing_poster_and_imdb(self):
+        out = page([(vf("Crime/Heat (1995).mp4"), heat(poster=None, imdb_id=None, overview=""))])
+        card = re.search(r'<article class="card".*?</article>', out).group(0)
+        self.assertNotIn("<img", card)
+        self.assertIn('<span class="ph">Heat</span>', card)
+        self.assertNotIn("data-imdb", card)
+        self.assertNotIn('class="plot"', card)
+        self.assertNotIn("None", card)
+        self.assertNotIn('href="#unmatched"', out)  # nothing unmatched, no link
+
+    def test_escaping_and_unicode(self):
+        f = vf("Action & Thriller/#1 100%/I Saw the Devil [a.k.a. 악마를 보았다] (2010).mp4")
+        out = page([(f, heat(title="I Saw the Devil <b>"))],
+                   [Section("Action & Thriller", [Group("", [f])])])
+        self.assertTrue(out.startswith("<!doctype html>"))
+        self.assertIn('<meta charset="utf-8">', out)
+        self.assertIn("Action &amp; Thriller", out)
+        self.assertIn("악마를 보았다", out)
+        self.assertIn("I Saw the Devil &lt;b&gt;", out)
+        href = re.search(r'data-open="(filmlib:[^"]+)"', out).group(1)
+        self.assertIn("%23", href)
+        self.assertIn("%25", href)
+        self.assertNotIn("#", href.replace("&#x27;", ""))
+        self.assertEqual(parse(unescape(href)), f.path)
+
+    def test_plot_trimmed(self):
+        long = " ".join(["word"] * 120)
+        out = page([(vf("Crime/Heat (1995).mp4"), heat(overview=long))])
+        plot = re.search(r'<span class="plot">([^<]*)</span>', out).group(1)
+        self.assertLessEqual(len(plot), 201)
+        self.assertTrue(plot.endswith("…"))
+        self.assertTrue(plot[:-1].endswith("word"))
+
+    def test_full_plot_kept_for_details(self):
+        long = " ".join(["word"] * 120)
+        out = page([(vf("Crime/Heat (1995).mp4"), heat(overview=long))])
+        self.assertIn(f'data-plot="{long}"', out)
+        out = page([(vf("Crime/Heat (1995).mp4"), heat())])
+        self.assertNotIn("data-plot", out)  # short plots are not stored twice
+
+    def test_toc_and_sections(self):
+        a, b, c = vf("A/x (2000).mp4"), vf("B/B [1980's]/y (1985).mp4"), vf("B/z (1990).mp4")
+        sections = [Section("A", [Group("", [a])]), Section("B", [Group("", [c]), Group("B [1980's]", [b])])]
+        out = render_page(sections, {}, ROOT, GEN)
+        side = re.search(r'<aside class="side".*?</aside>', out, re.S).group(0)
+        self.assertIn('<a href="#all">All films <span>3</span></a>', side)
+        self.assertIn('<a href="#recent">', side)
+        self.assertIn('<a href="#sec-1">A <span>1</span></a>', side)
+        self.assertIn('<a href="#sec-2">B <span>2</span></a><ul><li>'
+                      '<a href="#sec-2-2">1980&#x27;s <span>1</span></a></li></ul>', side)
+        self.assertEqual(out.count('<section class="section"'), 2)
+        self.assertIn('<section class="section" id="sec-2"><h2>B <span>2</span></h2><div class="groups">', out)
+        self.assertIn('<div class="group" id="sec-2-2"><h3>1980&#x27;s <span>1</span></h3>', out)
+        self.assertEqual(re.findall(r"<h3>([^<]*) <span>", out), ["1980&#x27;s"])
+        self.assertIn('id="side-toggle"', out)
+
+    def test_watch_list_goes_under_library(self):
+        a, b = vf("[To-Be-Watched List]/x (2000).mp4"), vf("Drama/y (1990).mp4")
+        out = render_page([Section("[To-Be-Watched List]", [Group("", [a])]), Section("Drama", [Group("", [b])])],
+                          {}, ROOT, GEN)
+        side = re.search(r'<aside class="side".*?</aside>', out, re.S).group(0)
+        library, genres = side.split("<h6>Genres</h6>")
+        self.assertIn('<a href="#watch"><i class="dot"></i>To-Be-Watched List <span>1</span></a>', library)
+        self.assertNotIn("To-Be-Watched", genres)
+        self.assertIn('<a href="#sec-2">Drama', genres)
+
+    def test_watch_folder_movies_start_marked(self):
+        a, b = vf("[To-Be-Watched List]/[Comedy]/x (2000).mp4"), vf("Drama/y (1990).mp4")
+        out = render_page([Section("[To-Be-Watched List]", [Group("[Comedy]", [a])]),
+                           Section("Drama", [Group("", [b])])], {}, ROOT, GEN)
+        cards = re.findall(r'<article class="card[^>]*>', out)
+        self.assertEqual(["data-watch-folder" in c for c in cards], [True, False])
+
+    def test_to_watch_entry_without_folder(self):
+        out = page([(vf("Crime/Heat (1995).mp4"), heat())])
+        self.assertIn('<a href="#watch"><i class="dot"></i>To watch <span>0</span></a>', out)
+        self.assertNotIn("data-watch-folder", re.search(r'<article class="card[^>]*>', out).group(0))
+
+    def test_short_sidebar_labels(self):
+        from mlib.render import _short_heading
+        self.assertEqual(_short_heading("Military & War [1930's & 40's]"), "1930's & 40's")
+        self.assertEqual(_short_heading("Horror & Supernatural [2010's & '20's]"), "2010's & '20's")
+        self.assertEqual(_short_heading("[Comedy]"), "[Comedy]")
+        self.assertEqual(_short_heading("Studio Ghibli"), "Studio Ghibli")
+        self.assertEqual(_short_heading("Kids › Animated"), "Animated")
+
+    def test_summary_line(self):
+        out = page([(vf("Crime/Heat (1995).mp4"), heat()), (vf("Crime/Nope (2000).mp4"), None)])
+        self.assertIn("<b>2</b> movies", out)
+        self.assertIn("<b>1</b> not matched", out)
+        self.assertIn("2026-12-05", out)
+
+    def test_cards_start_sorted_by_title(self):
+        out = page([(vf("Crime/Godfather, The (1972).mp4"), heat(title="The Godfather")),
+                    (vf("Crime/Alien (1979).mp4"), heat(title="Alien"))])
+        self.assertLess(out.index('data-title="alien"'), out.index('data-title="the godfather"'))
+
+    def test_data_attributes(self):
+        out = page([(vf("Crime/Heat (1995).mp4", 1700000123.7), heat())])
+        self.assertIn('data-title="heat"', out)
+        self.assertIn('data-year="1995"', out)
+        self.assertIn('data-added="1700000123"', out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class SeriesRenderTest(unittest.TestCase):
+    def setUp(self):
+        from mlib.series import classify
+        self.movie = vf("Crime/Heat (1995) Mann, Michael [1080p].mp4")
+        eps = [vf("Anime/Love, Death & Robots - Season 1 (2019)/Love, Death & Robots - S01E02 - Three Robots.mkv", 1700000500.0),
+               vf("Anime/Love, Death & Robots - Season 1 (2019)/Love, Death & Robots - S01E01 - Sonnie's Edge.mkv"),
+               vf("Anime/Gōst Show/Gōst.Show.S01E01.mkv"), vf("Anime/Gōst Show/Gōst.Show.S01E02.mkv")]
+        _, self.shows = classify(eps)
+        self.ldr = next(s for s in self.shows if "Robots" in s.name)
+        self.ghost = next(s for s in self.shows if s is not self.ldr)
+        self.info = MovieInfo(86831, "Love, Death & Robots", 2019, "Shorts.", "tt9561862", "/ldr.jpg",
+                              "library_cache/posters/tv-86831.jpg", kind="tv", seasons=4, episode_total=45)
+
+    def render(self):
+        return render_page([Section("Crime", [Group("", [self.movie])])], {self.movie.rel: heat()}, ROOT, GEN,
+                           self.shows, {self.ldr.key: self.info, self.ghost.key: None})
+
+    def card(self, out, needle):
+        return next(c for c in re.findall(r'<article class="card[^"]*".*?</article>', out, re.S) if needle in c)
+
+    def test_no_shows_keeps_the_old_page(self):
+        out = page([(self.movie, heat())])
+        self.assertNotIn("<h6>Series</h6>", out)
+        self.assertIn('<h1 id="title">All films</h1>', out)
+        self.assertIn('NOUN=["film","films"]', out)
+
+    def test_series_shelf_and_sidebar(self):
+        out = self.render()
+        self.assertIn('<section class="section" id="sec-2"><h2>Series <span>2</span></h2>', out)
+        self.assertIn('<h6>Series</h6><ul><li><a href="#sec-2">All series <span>2</span></a></li></ul>', out)
+        self.assertIn('All titles <span>3</span>', out)
+        self.assertIn("<b>1</b> movies · <b>2</b> series (4 files) · <b>1</b> not matched", out)
+
+    def test_show_card(self):
+        card = self.card(self.render(), 'data-imdb="tt9561862"')
+        self.assertIn('data-kind="tv"', card)
+        self.assertIn('<span class="badge tv">Series</span>', card)
+        self.assertIn('src="library_cache/posters/tv-86831.jpg"', card)
+        self.assertIn('<p class="yr">2019 · 2 episodes</p>', card)
+        self.assertIn('data-added="1700000500"', card)
+        self.assertIn(f'data-file="{escape(str(ROOT / "Anime/Love, Death & Robots - Season 1 (2019)"))}"', card)
+        self.assertIn("4 seasons, 45 episodes on TMDb · 2 files here", unescape(card))
+
+    def test_episode_list(self):
+        card = self.card(self.render(), 'data-imdb="tt9561862"')
+        rows = re.findall(r'<li><a href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span>', card)
+        self.assertEqual([(c, unescape(t)) for _, c, t in rows], [("S01E01", "Sonnie's Edge"), ("S01E02", "Three Robots")])
+        self.assertEqual(parse(unescape(rows[0][0])).name, "Love, Death & Robots - S01E01 - Sonnie's Edge.mkv")
+        self.assertIn("<details open><summary>Season 1<span>2</span></summary>", card)
+
+    def test_unmatched_show_and_unicode(self):
+        card = self.card(self.render(), 'data-kind="tv" data-title="gōst show"')
+        self.assertIn('class="card name-only"', card)
+        self.assertIn("Series · not identified", card)
+        rows = re.findall(r'<li><a href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span>', card)
+        self.assertEqual([t for _, _, t in rows], ["Episode 1", "Episode 2"])
+        self.assertEqual(parse(unescape(rows[0][0])), ROOT / "Anime/Gōst Show/Gōst.Show.S01E01.mkv")
