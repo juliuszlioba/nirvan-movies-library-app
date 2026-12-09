@@ -214,6 +214,23 @@ class CliTest(unittest.TestCase):
         self.assertEqual(self.fake.calls, [])
         self.assertFalse(self.out.exists())
 
+    def test_build_writes_tmdb_and_matches_scripts_and_match_link_updates_them(self):
+        from mlib.opener import match_link
+        code, _, _ = self.run_main(str(self.root), "--out", str(self.out), "--api-key", "secret-key")
+        self.assertEqual(code, 0)
+        self.assertIn("secret-key", (self.out.parent / "library_cache" / "tmdb.js").read_text(encoding="utf-8"))
+        self.assertEqual((self.out.parent / "library_cache" / "matches.js").read_text(encoding="utf-8"),
+                         "window.FILMLIB_MATCHES={};\n")
+
+        env = self.out.parent / ".env"
+        env.write_text("TMDB_API_KEY=secret-key\n", encoding="utf-8")
+        rel = "Crime/Unknown Thing (1971).mkv"
+        code, _, err = self.run_main("--out", str(self.out), "--open", match_link("movie", 949, rel), env_files=[env])
+        self.assertEqual(code, 0, err)
+        self.assertIn('"Crime/Unknown Thing (1971).mkv": 949',
+                      (self.out.parent / "overrides.json").read_text(encoding="utf-8"))
+        self.assertIn('"Heat"', (self.out.parent / "library_cache" / "matches.js").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

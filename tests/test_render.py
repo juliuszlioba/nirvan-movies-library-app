@@ -270,3 +270,20 @@ class SeriesRenderTest(unittest.TestCase):
         rows = re.findall(r'<li><a class="ep" href="([^"]+)"[^>]*><code>([^<]*)</code><span>([^<]*)</span>', card)
         self.assertEqual([t for _, _, t in rows], ["Episode 1", "Episode 2"])
         self.assertEqual(parse_play(unescape(rows[0][0])), ROOT / "Anime/Gōst Show/Gōst.Show.S01E01.mkv")
+
+    def test_match_attributes_and_scripts(self):
+        f1 = vf("Crime/Heat (1995) Mann, Michael [1080p].mp4")
+        f2 = vf("Crime/Obscure Thing (1971).mp4")
+        out = render_page([Section("Crime", [Group("", [f1, f2])])],
+                          {f1.rel: heat(), f2.rel: None}, ROOT, GEN,
+                          overrides={f1.rel: 949})
+        self.assertIn('<script src="library_cache/tmdb.js"></script>', out)
+        self.assertIn('<script src="library_cache/matches.js"></script>', out)
+        c1 = re.search(r'<article class="card"[^>]*data-rel="Crime/Heat[^"]*"[^>]*>', out).group(0)
+        self.assertIn('data-overridden="1"', c1)
+        self.assertIn('data-guess="Heat"', c1)
+        self.assertIn('data-guess-year="1995"', c1)
+        c2 = re.search(r'<article class="card name-only"[^>]*data-rel="Crime/Obscure[^"]*"[^>]*>', out).group(0)
+        self.assertNotIn('data-overridden', c2)
+        self.assertIn('data-guess="Obscure Thing"', c2)
+        self.assertIn('data-guess-year="1971"', c2)

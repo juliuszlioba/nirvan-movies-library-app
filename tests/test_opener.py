@@ -112,6 +112,37 @@ class OpenerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             opener.open_url(opener.watch_link("add", "tt1"))
 
+    def test_match_link_round_trip(self):
+        for kind, val, key in [
+            ("movie", 949, "Crime & Thriller/Heat (1995)!.mp4"),
+            ("tv", 1890, "Anime/ROUGHNECKS"),
+            ("movie", "none", "Drama/Unknown.mkv"),
+            ("tv", "reset", "Loose::Show Name"),
+        ]:
+            url = opener.match_link(kind, val, key)
+            self.assertEqual(opener.parse_match(url), (kind, val, key))
+            self.assertEqual(opener.parse_match(url.replace("filmlib:", "filmlib://") + "/"), (kind, val, key))
+        self.assertIsNone(opener.parse_match(opener.link(self.movie)))
+        for bad in ["filmlib:match/", "filmlib:match/other/1/a", "filmlib:match/movie/0/a",
+                    "filmlib:match/movie/abc/a", "filmlib:match/movie/1/"]:
+            with self.assertRaises(ValueError):
+                opener.parse_match(bad)
+
+    def test_open_url_saves_match_override(self):
+        from mlib.library import load_overrides
+        home = self.dir / "site"
+        with mock.patch.object(opener.subprocess, "Popen") as popen:
+            self.assertEqual(opener.open_url(opener.match_link("movie", 949, "Crime/Heat.mp4"), home), 0)
+            self.assertEqual(opener.open_url(opener.match_link("tv", 1890, "ROUGHNECKS"), home), 0)
+            self.assertEqual(opener.open_url(opener.match_link("movie", "none", "Crime/X.mp4"), home), 0)
+        popen.assert_not_called()
+        ov = load_overrides(home / "overrides.json")
+        self.assertEqual(ov["Crime/Heat.mp4"], 949)
+        self.assertEqual(int(ov["ROUGHNECKS"]), 1890)
+        self.assertIsNone(ov["Crime/X.mp4"])
+        with self.assertRaises(ValueError):
+            opener.open_url(opener.match_link("movie", 949, "Crime/Heat.mp4"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,10 +5,11 @@ to whatever Windows has registered for them. `register()` points `filmlib:` (per
 no admin needed) at `pythonw movie_library.py --out library.html --open "%1"`, which
 calls `open_url()`.
 
-Three kinds of link:
-  filmlib:<quoted path>            show the file in Explorer
-  filmlib:play/<quoted path>       open a video file in the default player (video files only)
-  filmlib:watch/add/<quoted key>   put a movie on the to-watch list (or watch/remove/...)
+Four kinds of link:
+  filmlib:<quoted path>                    show the file in Explorer
+  filmlib:play/<quoted path>               open a video file in the default player (video files only)
+  filmlib:watch/add/<quoted key>           put a movie on the to-watch list (or watch/remove/...)
+  filmlib:match/<kind>/<val>/<quoted key>  save a TMDb match override (or none/reset)
 A path link never contains a literal "/" (it's quoted), so they can't be confused.
 """
 from __future__ import annotations
@@ -19,8 +20,10 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from mlib import watchlist
+from mlib import overrides, watchlist
+from mlib.env import default_env_files, find_api_key
 from mlib.scan import VIDEO_EXTS
+from mlib.tmdb import TmdbClient
 
 SCHEME = "filmlib"
 _KEY = rf"Software\Classes\{SCHEME}"
@@ -39,6 +42,11 @@ def watch_link(op: str, key: str) -> str:
 def play_link(path: Path) -> str:
     """The `filmlib:` URL that opens `path` (a video file) in the default player."""
     return f"{SCHEME}:play/{quote(str(path), safe='')}"
+
+
+def match_link(kind: str, value: int | str, key: str) -> str:
+    """The `filmlib:` URL that saves a TMDb match override (id, 'none', or 'reset')."""
+    return f"{SCHEME}:match/{kind}/{value}/{quote(key, safe='')}"
 
 
 def _body(url: str) -> str:
@@ -69,6 +77,29 @@ def parse_play(url: str) -> Path | None:
     return Path(unquote(parts[1]).strip())
 
 
+def parse_match(url: str) -> tuple[str, int | str, str] | None:
+    """(kind, tmdb_id | 'none' | 'reset', key) for a match link, None for any other `filmlib:` link."""
+    parts = _body(url).split("/")
+    if parts[0].lower() != "match":
+        return None
+    if len(parts) != 4:
+        raise ValueError(f"bad match link: {url!r}")
+    kind = parts[1].lower()
+    if kind not in ("movie", "tv"):
+        raise ValueError(f"bad match link: {url!r}")
+    raw = parts[2].lower()
+    if raw in ("none", "reset"):
+        val: int | str = raw
+    elif raw.isdigit() and int(raw) > 0:
+        val = int(raw)
+    else:
+        raise ValueError(f"bad match link: {url!r}")
+    key = unquote(parts[3]).strip()
+    if not overrides.valid_key(key):
+        raise ValueError(f"bad match link: {url!r}")
+    return kind, val, key
+
+
 def playable(path: Path) -> bool:
     """Only local video files: a play link must never be able to start a program."""
     return (path.suffix.lower() in VIDEO_EXTS and not str(path).startswith(("\\\\", "//"))
@@ -94,9 +125,9 @@ def explorer_command(target: Path) -> str | None:
     return None
 
 
-def open_url(url: str, home: Path | None = None) -> int:
-    """Show the linked file in Explorer, play a linked video file, or change the
-    to-watch list kept in `home`, the folder holding library.html."""
+def open_url(url: str, home: Path | None = None, client: TmdbClient | None = None) -> int:
+    """Show the linked file in Explorer, play a linked video file, change the
+    to-watch list, or save a TMDb match override in `home` (the folder holding library.html)."""
     video = parse_play(url)
     if video is not None:
         if not playable(video):
@@ -108,6 +139,16 @@ def open_url(url: str, home: Path | None = None) -> int:
         if home is None:
             raise ValueError("no library folder for the to-watch list")
         watchlist.change(home, *watch)
+        return 0
+    match = parse_match(url)
+    if match is not None:
+        if home is None:
+            raise ValueError("no library folder for match overrides")
+        if client is None and isinstance(match[1], int):
+            api_key = find_api_key(os.environ, [Path(home) / ".env", *default_env_files()])
+            if api_key.strip():
+                client = TmdbClient(api_key)
+        overrides.apply_match(home, *match, client=client)
         return 0
     command = explorer_command(parse(url))
     if command is None:

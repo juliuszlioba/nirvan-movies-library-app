@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from mlib.env import ROOT_NAMES, default_env_files, find_api_key, find_value
-from mlib import opener, watchlist
+from mlib import opener, overrides as overrides_mod, watchlist
 from mlib.library import Cache, load_overrides, merge_same_show, resolve_all, resolve_shows
 from mlib.probe import read_sizes
 from mlib.progress import Status
@@ -79,7 +79,14 @@ def main(argv: list[str] | None = None, fetch: Fetch = http_get,
         out = Path(args.out)
         home = (out if out.is_absolute() else Path(__file__).resolve().parent / out).parent
         try:
-            return opener.open_url(args.open, home)
+            client = None
+            match = opener.parse_match(args.open)
+            if match is not None and isinstance(match[1], int):
+                files_to_check = env_files if env_files is not None else [home / ".env", *default_env_files()]
+                key = args.api_key or find_api_key(os.environ, files_to_check)
+                if key.strip():
+                    client = TmdbClient(key, fetch, sleep)
+            return opener.open_url(args.open, home, client=client)
         except (ValueError, OSError) as e:
             return _fail(str(e))
 
@@ -149,9 +156,12 @@ def main(argv: list[str] | None = None, fetch: Fetch = http_get,
         sizes = read_sizes(movies, cache.cache_dir, prune=not missing, log=status.log,
                            progress=lambda i, n: status.update(f"Reading picture sizes {i}/{n}"))
         status.set("Writing page")
-        html = render_page(build_sections(movies), infos, roots, datetime.now(), shows, show_infos, sizes)
+        html = render_page(build_sections(movies), infos, roots, datetime.now(), shows, show_infos, sizes,
+                           overrides=overrides)
         out.write_text(html, encoding="utf-8")
         watchlist.write_script(out.parent, watchlist.load(out.parent))
+        overrides_mod.write_tmdb_script(out.parent, api_key)
+        overrides_mod.clear_matches(out.parent)
     unmatched = sum(1 for v in movies if infos.get(v.rel) is None)
     unmatched_shows = sum(1 for sh in shows if show_infos.get(sh.key) is None)
     series = f"; {len(shows)} series, {unmatched_shows} not matched" if shows else ""

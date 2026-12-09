@@ -7,11 +7,12 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
+from mlib.library import TvId, show_override
 from mlib.opener import link, play_link
 from mlib.parse import parse_filename
 from mlib.probe import Size, quality
 from mlib.scan import Section, VideoFile
-from mlib.series import Show, episode_code, episode_title
+from mlib.series import Show, episode_code, episode_title, find_override
 from mlib.tmdb import MovieInfo
 
 PLOT_LIMIT = 200
@@ -214,7 +215,7 @@ background:rgba(255,255,255,.08);font-size:16px;transition:background-color .12s
 .d-plot{margin:0 0 20px;font-size:14.5px;line-height:1.6;color:#d6d4cd}
 .d-plot.none{color:var(--muted)}
 .d-plot code{font:12.5px Consolas,monospace;color:var(--text)}
-.acts{display:flex;gap:8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 18px;border-radius:999px;font-weight:600;
 font-size:14px;border:0;background:var(--panel2);transition:transform .12s,background-color .12s}
 .btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -271,6 +272,44 @@ transition:opacity .12s,color .12s,background-color .12s}
 .eps{--folder:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E")}
 .d-keys{display:flex;justify-content:space-between;margin-top:22px;color:var(--muted);font-size:12.5px}
 .d-keys kbd{font:600 11px inherit;padding:1px 6px;border-radius:4px;background:var(--panel2)}
+.m-cta{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 14px;border:0;border-radius:999px;
+background:rgba(232,184,74,.14);color:var(--accent);font-size:13px;font-weight:600;transition:background-color .12s,transform .12s}
+.m-cta:hover{background:rgba(232,184,74,.22);transform:translateY(-1px)}
+.m-toast{margin:0 0 16px;padding:10px 14px;border-radius:8px;background:rgba(232,184,74,.13);color:var(--accent);font-size:13px;font-weight:600}
+.matcher{margin:18px 0 0;padding:14px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.m-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.m-head h3{margin:0;font-size:14px;font-weight:700}
+.m-close{width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.07);font-size:13px;display:grid;place-items:center;
+transition:background-color .12s}
+.m-close:hover{background:rgba(255,255,255,.15)}
+.m-form{display:flex;gap:8px}
+.m-form input{height:36px;border:1px solid var(--line2);border-radius:8px;background:#141417;color:var(--text);padding:0 10px;font:inherit;min-width:0}
+.m-form input:focus{border-color:var(--accent);outline:none}
+.m-form .m-q{flex:1}
+.m-form .m-yr{width:72px;flex:none;text-align:center}
+.m-go{height:36px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;flex:none;
+transition:background-color .12s}
+.m-go:hover{background:#f0c562}
+.m-status{margin:10px 0 0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.m-status.err{color:var(--warn)}
+.m-status button{border:0;background:none;padding:0;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.m-list{display:grid;gap:6px;margin-top:10px;max-height:360px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.m-item{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;width:100%;padding:8px;border:1px solid transparent;border-radius:8px;
+background:rgba(255,255,255,.03);text-align:left;transition:background-color .12s,border-color .12s}
+.m-item:hover,.m-item:focus-visible{background:var(--panel2);border-color:rgba(232,184,74,.45)}
+.m-item[disabled]{opacity:.55;cursor:wait}
+.m-item img,.m-ph{width:46px;height:69px;border-radius:5px;object-fit:cover;display:block;background:#141417}
+.m-ph{display:grid;place-items:center;font-size:10px;color:var(--muted);text-align:center;padding:4px}
+.m-info{min-width:0}
+.m-title{font-size:13.5px;font-weight:600;line-height:1.3;color:var(--text)}
+.m-title span{color:var(--muted);font-weight:500;margin-left:5px}
+.m-orig{font-size:11.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-over{margin:4px 0 0;font-size:12px;line-height:1.4;color:#b8b6af;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.m-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--sep)}
+.m-sub{border:0;border-radius:999px;padding:5px 11px;background:rgba(255,255,255,.06);color:#cfcdc6;font-size:12px;font-weight:600;
+transition:background-color .12s,color .12s}
+.m-sub:hover{background:rgba(255,255,255,.12);color:var(--text)}
+.m-sub.warn:hover{background:rgba(217,119,106,.18);color:var(--warn)}
 
 @media (max-width:960px){
   .layout{display:block}.top .brand{display:flex}.side>.brand,.meta{display:none}
@@ -526,19 +565,20 @@ JS = r"""
   function visibleCards(){return(lib.classList.contains('hidden')?$$('.card',listGrid):libCards)
     .filter(function(c){return!c.closest('.hidden,.off')});}
   function setInert(on){behind.forEach(function(el){el.inert=on;});}
-  function show(card,push){
+  function show(card,push,toast){
     open=card;
     var img=$('img',card),plot=card.dataset.plot||($('.plot',card)||{}).textContent||'',place=where(card);
     var name=$('h4',card).textContent,year=card.dataset.year,tv=card.dataset.kind==='tv',eps=$('template.eps',card);
-    var src=img&&img.getAttribute('src');
+    var src=img&&img.getAttribute('src'),unmatched=card.classList.contains('name-only');
     drawer.innerHTML='<button class="d-x" type="button" aria-label="Close">✕</button>'+
       '<div class="d-hero">'+(img?'<div class="d-bg"></div>'+
         '<button class="d-poster" type="button" aria-label="Enlarge poster" title="Enlarge poster"><img src="'+esc(src)+'" width="342" height="513" alt="Poster of '+esc(name)+'"></button>':'<div class="ph">No poster</div>')+
       '<div><h2 id="d-title">'+esc(name)+'</h2>'+tags(card,year,place)+
         (card.dataset.sub?'<p class="d-sub">'+esc(card.dataset.sub)+'</p>':'')+'</div></div>'+
-      '<div class="d-body">'+(plot?'<p class="d-plot">'+esc(plot)+'</p>':
-        '<p class="d-plot none">'+(card.classList.contains('name-only')?(tv?'TMDb could not identify this series. Add its folder to <code translate="no">overrides.json</code> as \u201c<code translate="no">tv:&lt;id&gt;</code>\u201d to fetch its poster and plot.':'TMDb could not identify this file. Add it to <code translate="no">overrides.json</code> to fetch its poster and plot.'):'No plot on TMDb.')+'</p>')+
-      actions(card)+(eps?'<div class="eps">'+eps.innerHTML+'</div>':'')+fileBox(card,tv)+
+      '<div class="d-body">'+(toast?'<p class="m-toast" role="status">'+esc(toast)+'</p>':'')+
+      (plot?'<p class="d-plot">'+esc(plot)+'</p>':
+        '<p class="d-plot none">'+(unmatched?(tv?'TMDb could not identify this series. Search TMDb below to match it, or add its folder to <code translate="no">overrides.json</code>.':'TMDb could not identify this file. Search TMDb below to match it, or add it to <code translate="no">overrides.json</code>.')+'<br><button type="button" class="m-cta" id="match-cta">Search TMDb</button>':'No plot on TMDb.')+'</p>')+
+      actions(card)+'<div id="matcher-slot"></div>'+(eps?'<div class="eps">'+eps.innerHTML+'</div>':'')+fileBox(card,tv)+
       '<div class="d-keys"><span><kbd>←</kbd> previous</span><span><kbd>Esc</kbd> close</span><span>next <kbd>→</kbd></span></div></div>';
     if(src)$('.d-bg',drawer).style.backgroundImage='url("'+src.replace(/["\\\n]/g,'\\$&')+'")';
     document.body.classList.add('detail');drawer.setAttribute('aria-hidden','false');setInert(true);
@@ -551,6 +591,9 @@ JS = r"""
       if(navigator.clipboard)navigator.clipboard.writeText(p).then(done,fallback);else fallback();
       function fallback(){var t=document.createElement('textarea');t.value=p;document.body.appendChild(t);t.select();
         try{document.execCommand('copy');done();}catch(e){}t.remove();}});
+    var mb=$('#match-btn'),mc=$('#match-cta');
+    if(mb)mb.addEventListener('click',function(){toggleMatcher(card);});
+    if(mc)mc.addEventListener('click',function(){openMatcher(card);});
     $('.d-x',drawer).focus();
     writeHash(push);
   }
@@ -566,7 +609,8 @@ JS = r"""
     folder:svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
     copy:svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
     check:svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
-    mark:svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>')};
+    mark:svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>'),
+    match:svg('<circle cx="11" cy="11" r="6.5"/><path d="m19.5 19.5-3.5-3.5"/>')};
   function tags(card,year,place){
     var t=(year?['<span class="tag">'+year+'</span>']:[]).concat(place.split(' · ').filter(Boolean).map(function(p){
       p=p.replace(/^\[(.*)\]$/,'$1');return'<span class="tag" title="'+esc(p)+'">'+esc(p)+'</span>';}));
@@ -581,6 +625,7 @@ JS = r"""
       '<a class="btn wide" href="'+esc(d.open)+'">'+ICONS.folder+'Open Folder</a>');
     out.push(ib('button','type="button" id="copy"','Copy Path',ICONS.copy));
     out.push(ib('button','type="button" id="watch"','To Watch',ICONS.mark));
+    if(d.rel)out.push(ib('button','type="button" id="match-btn"',card.classList.contains('name-only')?'Identify on TMDb':'Change Match',ICONS.match));
     return'<div class="acts">'+out.join('')+'</div>';}
   function fileBox(card,tv){
     var parts=card.dataset.file.split(/[\\/]/).filter(Boolean),file=parts.pop()||card.dataset.file;
@@ -604,14 +649,282 @@ JS = r"""
     var b=$('.d-poster',drawer);if(b)b.focus();}
   zoom.addEventListener('click',closeZoom);
   document.addEventListener('click',function(e){var c=e.target.closest('.card');if(c&&!e.target.closest('a'))show(c,true);});
+  // ---------- TMDb live search & match picker ----------
+  var GENRE_MAP={'Science Fiction':['Sci-Fi'],'Action & Adventure':['Action','Adventure'],
+    'Sci-Fi & Fantasy':['Sci-Fi','Fantasy'],'War & Politics':['War'],'Kids':['Family'],'TV Movie':[]};
+  function mapGenres(list){
+    var out=[];(list||[]).forEach(function(g){
+      var n=g&&g.name;if(!n)return;
+      (GENRE_MAP[n]||[n]).forEach(function(x){if(out.indexOf(x)<0)out.push(x);});
+    });return out;
+  }
+  function trimPlot(s){
+    s=(s||'').replace(/\s+/g,' ').trim();if(s.length<=200)return s;
+    var c=s.slice(0,200),sp=c.lastIndexOf(' ');if(sp>0)c=c.slice(0,sp);
+    return c.replace(/[ ,.;:\u2014-]+$/,'')+'\u2026';
+  }
+  function fileStem(p){var b=(p||'').split(/[\\/]/).pop()||'';return b.replace(/\.[^.]+$/,'')||b;}
+  function tmdbKey(){return((window.FILMLIB_TMDB&&window.FILMLIB_TMDB.key)||'').trim();}
+  function tmdbFetch(path,params){
+    var key=tmdbKey();
+    if(!key)return Promise.reject(new Error('no-key'));
+    var p=new URLSearchParams(params||{}),headers={'Accept':'application/json'};
+    if(key.indexOf('eyJ')===0)headers['Authorization']='Bearer '+key;else p.set('api_key',key);
+    var qs=p.toString(),url='https://api.themoviedb.org/3'+path+(qs?'?'+qs:'');
+    return fetch(url,{headers:headers}).then(function(r){
+      if(r.status===401)throw new Error('TMDb rejected the API key.');
+      if(r.status===404)throw new Error('Not found on TMDb.');
+      if(!r.ok)throw new Error('TMDb returned HTTP '+r.status+'.');
+      return r.json();
+    });
+  }
+  function parseDirectId(text,defKind){
+    text=(text||'').trim();
+    var u=/themoviedb\.org\/(movie|tv)\/(\d+)/i.exec(text);if(u)return{kind:u[1].toLowerCase(),id:+u[2]};
+    var k=/^(movie|tv):(\d+)$/i.exec(text);if(k)return{kind:k[1].toLowerCase(),id:+k[2]};
+    if(/^\d+$/.test(text)&&+text>0)return{kind:defKind,id:+text};
+    return null;
+  }
+  function sendMatchLink(kind,val,rel){
+    var a=document.createElement('a');
+    a.href='filmlib:match/'+kind+'/'+val+'/'+encodeURIComponent(rel);
+    a.click();
+  }
+  function updateUnmatchedCount(){
+    var n=libCards.filter(function(c){return c.classList.contains('name-only');}).length;
+    var unm='#'+'unmatched',a=$('.side a[href="'+unm+'"]');
+    if(a){
+      $('span',a).textContent=fmt(n);
+      a.parentNode.classList.toggle('hidden',n===0);
+    }else if(n>0){
+      var ul=$('.side nav>ul');
+      if(ul){
+        var li=document.createElement('li');
+        li.innerHTML='<a href="'+unm+'"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2-2.4 3.5"/><path d="M12 16.8v.2"/></svg>Not Identified <span>'+fmt(n)+'</span></a>';
+        ul.appendChild(li);
+      }
+    }
+    $$('.meta dt').forEach(function(dt){if(dt.textContent==='Not matched'&&dt.nextElementSibling)dt.nextElementSibling.textContent=n;});
+  }
+  function updateOneCard(c,data,overridden){
+    var tv=c.dataset.kind==='tv',pic=$('.pic',c),h4=$('h4',c),yr=$('.yr',c);
+    if(overridden)c.dataset.overridden='1';
+    if(!data){
+      c.classList.add('name-only');
+      var name=tv?(c.dataset.guess||fileStem(c.dataset.file)):fileStem(c.dataset.file);
+      var gy=c.dataset.guessYear||'';
+      c.dataset.title=(c.dataset.guess||name).toLowerCase();
+      c.dataset.year=gy;
+      delete c.dataset.imdb;delete c.dataset.genres;delete c.dataset.plot;
+      c.dataset.search=(c.dataset.title+' '+name).toLowerCase();
+      if(tv&&c.dataset.sub)c.dataset.sub=c.dataset.sub.replace(/^[^·]*on TMDb · /,'');
+      if(pic){
+        pic.setAttribute('aria-label',name+(tv?', series':'')+', details');
+        pic.innerHTML='<span class="ph">'+esc(name)+'</span><span class="badge">'+(tv?'Series · Not Identified':'Not Identified')+'</span>';
+      }
+      if(h4)h4.textContent=name;
+      if(yr)yr.textContent=tv?(gy?gy+' · '+(c.dataset.epCount||''):(c.dataset.epCount||'')):(gy||'\u2014');
+      return;
+    }
+    c.classList.remove('name-only');
+    var t=data.title||c.dataset.guess||fileStem(c.dataset.file);
+    var y=data.year?String(data.year):'';
+    c.dataset.title=t.toLowerCase();
+    c.dataset.year=y;
+    if(data.imdb_id)c.dataset.imdb=data.imdb_id;else delete c.dataset.imdb;
+    if(data.genres&&data.genres.length)c.dataset.genres=data.genres.join('|');else delete c.dataset.genres;
+    var stem=fileStem(c.dataset.file);
+    c.dataset.search=(t+' '+stem).toLowerCase();
+    var full=(data.overview||'').replace(/\s+/g,' ').trim(),short=trimPlot(full);
+    if(full&&short!==full)c.dataset.plot=full;else delete c.dataset.plot;
+    if(tv){
+      var baseSub=(c.dataset.sub||'').replace(/^[^·]*on TMDb · /,'');
+      var tmdbSub=data.seasons?(data.seasons+' season'+(data.seasons===1?'':'s')+(data.episode_total?', '+data.episode_total+' episodes':'')+' on TMDb'):'';
+      c.dataset.sub=tmdbSub?(tmdbSub+(baseSub?' · '+baseSub:'')):baseSub;
+    }
+    var posterSrc=data.poster||(data.poster_path?'https://image.tmdb.org/t/p/w342'+data.poster_path:'');
+    var art=posterSrc?'<img src="'+esc(posterSrc)+'" width="342" height="513" loading="lazy" alt="">':'<span class="ph">'+esc(t)+'</span>';
+    var badge=tv?'<span class="badge tv">Series</span>':'';
+    var plotHtml=short?'<span class="plot">'+esc(short)+'</span>':'';
+    if(pic){
+      pic.setAttribute('aria-label',(tv?t+', series':(y?t+' ('+y+')':t))+', details');
+      pic.innerHTML=art+badge+plotHtml;
+    }
+    if(h4)h4.textContent=t;
+    if(yr)yr.textContent=tv?(y?y+' · '+(c.dataset.epCount||''):(c.dataset.epCount||'')):(y||'\u2014');
+  }
+  function applyCardMatch(rel,kind,data,overridden){
+    $$('.card').forEach(function(c){
+      if(c.dataset.rel===rel&&(c.dataset.kind||'movie')===kind)updateOneCard(c,data,overridden);
+    });
+    paintWatch();
+    updateUnmatchedCount();
+  }
+  function toggleMatcher(card){
+    var slot=$('#matcher-slot',drawer);if(!slot)return;
+    if(slot.firstChild){slot.innerHTML='';return;}
+    openMatcher(card);
+  }
+  function openMatcher(card){
+    var slot=$('#matcher-slot',drawer);if(!slot)return;
+    var tv=card.dataset.kind==='tv',kind=tv?'tv':'movie',rel=card.dataset.rel;
+    var defQ=card.classList.contains('name-only')?(card.dataset.guess||fileStem(card.dataset.file)):($('h4',card).textContent||card.dataset.guess||'');
+    var defY=card.dataset.year||card.dataset.guessYear||'';
+    var hasKey=!!tmdbKey();
+    slot.innerHTML='<div class="matcher" role="region" aria-label="Search TMDb">'+
+      '<div class="m-head"><h3>'+(card.classList.contains('name-only')?'Identify on TMDb':'Change TMDb Match')+'</h3>'+
+      '<button type="button" class="m-close" aria-label="Close search">✕</button></div>'+
+      '<form class="m-form"><input class="m-q" type="search" value="'+esc(defQ)+'" placeholder="Title, TMDb ID, or URL" aria-label="TMDb search query" autocomplete="off">'+
+      '<input class="m-yr" type="text" inputmode="numeric" maxlength="4" value="'+esc(defY)+'" placeholder="Year" aria-label="Release year">'+
+      '<button class="m-go" type="submit">Search</button></form>'+
+      '<p class="m-status" role="status"></p><div class="m-list"></div>'+
+      '<div class="m-foot">'+
+      (!card.classList.contains('name-only')?'<button type="button" class="m-sub warn" id="m-none">Mark as Not Identified</button>':'')+
+      (card.dataset.overridden?'<button type="button" class="m-sub" id="m-reset">Reset to automatic</button>':'')+
+      '</div></div>';
+    var form=$('.m-form',slot),qIn=$('.m-q',slot),yIn=$('.m-yr',slot),st=$('.m-status',slot),list=$('.m-list',slot);
+    $('.m-close',slot).addEventListener('click',function(){slot.innerHTML='';});
+    function setStatus(msg,err,actionLabel,actionFn){
+      st.className='m-status'+(err?' err':'');st.textContent=msg;
+      if(actionLabel&&actionFn){
+        st.appendChild(document.createTextNode(' '));
+        var b=document.createElement('button');b.type='button';b.textContent=actionLabel;
+        b.addEventListener('click',actionFn);st.appendChild(b);
+      }
+    }
+    function selectResult(id,btn){
+      $$('.m-item',list).forEach(function(b){b.disabled=true;});
+      setStatus('Saving match\u2026');
+      var detPath=tv?('/tv/'+id):('/movie/'+id);
+      var detParams=tv?{append_to_response:'external_ids'}:{};
+      tmdbFetch(detPath,detParams).then(function(d){
+        var date=(tv?d.first_air_date:d.release_date)||'';
+        var regular=tv?(d.seasons||[]).filter(function(s){return s&&(s.season_number||0)>0;}):[];
+        var epTotal=tv?regular.reduce(function(a,s){return a+(s.episode_count||0);},0):null;
+        var patch={
+          tmdb_id:d.id,kind:kind,
+          title:(tv?(d.name||d.original_name):(d.title||d.original_title))||'',
+          year:/^\d{4}/.test(date)?+date.slice(0,4):null,
+          overview:d.overview||'',
+          imdb_id:tv?((d.external_ids&&d.external_ids.imdb_id)||null):(d.imdb_id||null),
+          poster_path:d.poster_path||null,
+          genres:mapGenres(d.genres),
+          seasons:tv?(regular.length||d.number_of_seasons||null):null,
+          episode_total:tv?(epTotal||d.number_of_episodes||null):null
+        };
+        sendMatchLink(kind,id,rel);
+        applyCardMatch(rel,kind,patch,true);
+        announce('Match saved');
+        show(card,false,'Match saved to overrides.json');
+      }).catch(function(err){
+        $$('.m-item',list).forEach(function(b){b.disabled=false;});
+        setStatus(err.message||'Could not load details from TMDb.',true);
+      });
+    }
+    function renderResults(items,usedYear){
+      list.innerHTML='';
+      if(!items.length){
+        if(usedYear){
+          setStatus('No results for \u201c'+qIn.value.trim()+'\u201d ('+usedYear+').',false,'Search without year',function(){
+            yIn.value='';runSearch(false);
+          });
+        }else setStatus('No results on TMDb. Try a shorter or original title, or paste a TMDb ID/URL.');
+        return;
+      }
+      setStatus(fmt(items.length)+' result'+(items.length===1?'':'s')+' — click one to apply:');
+      items.slice(0,12).forEach(function(r){
+        var rt=tv?(r.name||r.original_name||''):(r.title||r.original_title||'');
+        var ro=tv?(r.original_name||''):(r.original_title||'');
+        var rd=(tv?r.first_air_date:r.release_date)||'';
+        var ry=/^\d{4}/.test(rd)?rd.slice(0,4):'';
+        var btn=document.createElement('button');btn.type='button';btn.className='m-item';
+        var thumb=r.poster_path?'<img src="https://image.tmdb.org/t/p/w185'+esc(r.poster_path)+'" width="46" height="69" alt="">':'<span class="m-ph">No poster</span>';
+        btn.innerHTML=thumb+'<div class="m-info"><div class="m-title">'+esc(rt)+(ry?'<span>'+ry+'</span>':'')+'</div>'+
+          (ro&&ro!==rt?'<div class="m-orig">'+esc(ro)+'</div>':'')+
+          (r.overview?'<p class="m-over">'+esc(r.overview)+'</p>':'')+'</div>';
+        btn.addEventListener('click',function(){selectResult(r.id,btn);});
+        list.appendChild(btn);
+      });
+    }
+    function runSearch(autoFallback){
+      var term=qIn.value.trim(),yr=yIn.value.trim().replace(/[^\d]/g,'');
+      if(!term){setStatus('Enter a title, TMDb ID, or themoviedb.org URL.');return;}
+      var direct=parseDirectId(term,kind);
+      if(direct&&!hasKey){
+        sendMatchLink(kind,direct.id,rel);
+        announce('Override saved');
+        show(card,false,'Saved TMDb #'+direct.id+' to overrides.json — run Film Library to fetch details');
+        return;
+      }
+      if(!hasKey){
+        setStatus('Live TMDb search needs a key in library_cache/tmdb.js (run Film Library once). You can still enter a numeric TMDb ID or URL above.',true);
+        return;
+      }
+      setStatus('Searching TMDb\u2026');list.innerHTML='';
+      if(direct){
+        tmdbFetch((tv?'/tv/':'/movie/')+direct.id).then(function(d){
+          renderResults([d],'');
+        }).catch(function(err){setStatus(err.message||'Could not find that TMDb ID.',true);});
+        return;
+      }
+      var params={query:term,include_adult:'false'};
+      if(yr.length===4)params[tv?'first_air_date_year':'year']=yr;
+      tmdbFetch(tv?'/search/tv':'/search/movie',params).then(function(d){
+        var res=d.results||[];
+        if(!res.length&&yr.length===4&&autoFallback){
+          yIn.value='';
+          return tmdbFetch(tv?'/search/tv':'/search/movie',{query:term,include_adult:'false'}).then(function(d2){
+            renderResults(d2.results||[],'');
+          });
+        }
+        renderResults(res,yr.length===4?yr:'');
+      }).catch(function(err){
+        setStatus(err.message==='no-key'?'No TMDb API key found.':(err.message||'Could not reach TMDb.'),true);
+      });
+    }
+    form.addEventListener('submit',function(e){e.preventDefault();runSearch(false);});
+    var nb=$('#m-none',slot);
+    if(nb)nb.addEventListener('click',function(){
+      sendMatchLink(kind,'none',rel);
+      applyCardMatch(rel,kind,null,true);
+      announce('Marked as Not Identified');
+      show(card,false,'Marked as Not Identified in overrides.json');
+    });
+    var rb=$('#m-reset',slot);
+    if(rb)rb.addEventListener('click',function(){
+      sendMatchLink(kind,'reset',rel);
+      $$('.card').forEach(function(c){if(c.dataset.rel===rel&&(c.dataset.kind||'movie')===kind)delete c.dataset.overridden;});
+      announce('Override removed');
+      show(card,false,'Override removed — run Film Library to re-match automatically');
+    });
+    qIn.focus();qIn.select();
+    if(defQ&&hasKey)runSearch(true);
+    else if(!hasKey)setStatus('Run Film Library once to enable live TMDb search, or enter a numeric TMDb ID / URL above.');
+  }
+
   document.addEventListener('keydown',function(e){
     if(!open)return;
     if(zoomed()){if(e.key==='Escape'||e.key==='Enter'||e.key===' '){e.preventDefault();closeZoom();}return;}
-    if(e.key==='Escape')closeDetail();
-    else if((e.key==='w'||e.key==='W')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){toggleWatch(open);paintButton();}
+    var ae=document.activeElement,inInput=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA');
+    if(e.key==='Escape'){
+      var slot=$('#matcher-slot',drawer);
+      if(slot&&slot.firstChild){slot.innerHTML='';$('.d-x',drawer).focus();return;}
+      closeDetail();return;
+    }
+    if(inInput)return;
+    if((e.key==='w'||e.key==='W')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){toggleWatch(open);paintButton();}
     else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var l=visibleCards(),i=l.indexOf(open);
       var n=l[i+(e.key==='ArrowRight'?1:-1)];if(n){show(n);n.scrollIntoView({block:'nearest'});}}
   });
+
+  // Apply any matches saved via filmlib:match since the last full HTML build.
+  (function(){
+    var m=window.FILMLIB_MATCHES;if(!m)return;
+    Object.keys(m).forEach(function(k){
+      var i=k.indexOf(':');if(i<0)return;
+      applyCardMatch(k.slice(i+1),k.slice(0,i),m[k],true);
+    });
+  })();
 
   // ---------- generated time, in the viewer's locale ----------
   var gt=$('#generated');if(gt)try{gt.textContent=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'})
@@ -687,12 +1000,18 @@ def _poster(src: str, eager: bool) -> str:
 
 
 def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False, dims: Size | None = None,
-          eager: bool = False) -> str:
-    title, year = _title_year(v, info)
+          eager: bool = False, overridden: bool = False) -> str:
+    parsed = parse_filename(v.path.stem, v.path.parent.name)
+    title, year = (info.title, info.year) if info else (parsed.titles[0], parsed.year)
     search = f"{title} {v.path.stem}".lower()
     attrs = (f'data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(v.mtime)}" '
              f'data-search="{escape(search)}" data-file="{escape(str(v.path))}" data-open="{escape(link(v.path))}" '
-             f'data-play="{escape(play_link(v.path))}"')
+             f'data-play="{escape(play_link(v.path))}" data-rel="{escape(v.rel)}" '
+             f'data-guess="{escape(parsed.titles[0])}"')
+    if parsed.year:
+        attrs += f' data-guess-year="{parsed.year}"'
+    if overridden:
+        attrs += ' data-overridden="1"'
     file_info = _file_info(v, dims)
     if file_info:
         attrs += f' data-info="{escape(file_info)}"'
@@ -752,7 +1071,7 @@ def _episodes_html(show: Show) -> str:
     return "".join(out)
 
 
-def _show_card(show: Show, info: MovieInfo | None) -> str:
+def _show_card(show: Show, info: MovieInfo | None, overridden: bool = False) -> str:
     title, year = (info.title, info.year) if info else (show.name, show.year)
     folder = _show_folder(show)
     files = len(show.episodes)
@@ -766,10 +1085,15 @@ def _show_card(show: Show, info: MovieInfo | None) -> str:
         sub.append(f"in {len(show.folders)} folders")
     search = " ".join([title, show.name, *show.folders]).lower()
     added = max(e.file.mtime for e in show.episodes)
+    count = f"{numbered or files} episode{'s' if (numbered or files) != 1 else ''}"
     attrs = (f'data-kind="tv" data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(added)}" '
              f'data-search="{escape(search)}" data-file="{escape(str(folder))}" data-open="{escape(link(folder))}" '
-             f'data-sub="{escape(" · ".join(sub))}"')
-    count = f"{numbered or files} episode{'s' if (numbered or files) != 1 else ''}"
+             f'data-sub="{escape(" · ".join(sub))}" data-rel="{escape(show.key)}" '
+             f'data-guess="{escape(show.name)}" data-ep-count="{escape(count)}"')
+    if show.year:
+        attrs += f' data-guess-year="{show.year}"'
+    if overridden:
+        attrs += ' data-overridden="1"'
     yr = f"{year} · {count}" if year else count
     template = f'<template class="eps">{_episodes_html(show)}</template>'
     if info is None:
@@ -798,10 +1122,11 @@ def _show_card(show: Show, info: MovieInfo | None) -> str:
 def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
                 roots: Path | list[Path], generated: datetime,
                 shows: list[Show] | None = None, show_infos: dict[str, MovieInfo | None] | None = None,
-                sizes: dict[str, Size | None] | None = None) -> str:
+                sizes: dict[str, Size | None] | None = None,
+                overrides: dict[str, int | None] | None = None) -> str:
     """`shows` go on their own Series shelf; `show_infos` is keyed by show key;
     `sizes` (picture width, height) by str(file path)."""
-    shows, show_infos, sizes = shows or [], show_infos or {}, sizes or {}
+    shows, show_infos, sizes, overrides = shows or [], show_infos or {}, sizes or {}, overrides or {}
     all_files = [v for s in sections for g in s.groups for v in g.files]
     unmatched = sum(1 for v in all_files if infos.get(v.rel) is None) + sum(1 for s in shows if show_infos.get(s.key) is None)
     total = len(all_files) + len(shows)
@@ -819,7 +1144,8 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
         sub_links, groups = [], []
         for m, g in enumerate(s.groups, 1):
             ordered = sorted(g.files, key=lambda v: _title_year(v, infos.get(v.rel))[0].lower())
-            cards = "".join(_card(v, infos.get(v.rel), in_watch, sizes.get(str(v.path)), seen + i < EAGER)
+            cards = "".join(_card(v, infos.get(v.rel), in_watch, sizes.get(str(v.path)), seen + i < EAGER,
+                                  (k := find_override(v.rel, overrides)) is not None and not isinstance(overrides[k], TvId))
                             for i, v in enumerate(ordered))
             seen += len(ordered)
             if g.heading:
@@ -841,7 +1167,7 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
         n = len(sections) + 1
         ordered = sorted(shows, key=lambda sh: (show_infos.get(sh.key).title if show_infos.get(sh.key)
                                                 else sh.name).lower())
-        cards = "".join(_show_card(sh, show_infos.get(sh.key)) for sh in ordered)
+        cards = "".join(_show_card(sh, show_infos.get(sh.key), show_override(sh, overrides)[0]) for sh in ordered)
         series_link = f'<h2 class="sh">Series</h2><ul><li><a href="#sec-{n}">All Series <span>{len(shows)}</span></a></li></ul>'
         body.append(f'<section class="section" id="sec-{n}"><h2>Series <span>{len(shows)}</span></h2>'
                     f'<div class="groups"><div class="group"><div class="grid">{cards}</div></div></div></section>')
@@ -927,6 +1253,8 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
 <p class="sr" id="sr" role="status" aria-live="polite"></p>
 <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Poster" aria-hidden="true" tabindex="-1"></div>
 <script src="library_cache/watchlist.js"></script>
+<script src="library_cache/tmdb.js"></script>
+<script src="library_cache/matches.js"></script>
 <script>var RECENT={RECENT},ALL="{all_label}",NOUN={noun};{JS}</script>
 </body>
 </html>
