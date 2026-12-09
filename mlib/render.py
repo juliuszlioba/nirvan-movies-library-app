@@ -124,9 +124,11 @@ background:var(--bg)}
 .bar h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
 .bar .count{color:var(--muted);font:500 12.5px var(--mono);letter-spacing:.04em;font-variant-numeric:tabular-nums}
 .bar .right{margin-left:auto;display:flex;gap:10px;align-items:center}
-.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--panel)}
-.seg button{border:0;background:none;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);
-transition:background .12s,color .12s}
+.seg{display:inline-flex;align-items:center;padding:3px;border-radius:999px;background:var(--panel)}
+.seg button{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);
+transition:background .12s,color .12s;white-space:nowrap}
+.seg button svg{width:13px;height:13px;flex:none}
+.seg .div{width:1px;height:14px;background:rgba(255,255,255,.1);margin:0 3px}
 .seg button:hover{color:var(--text)}
 .seg button[aria-pressed=true]{background:#33333a;color:var(--text)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;width:100%}
@@ -178,6 +180,67 @@ display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hi
 -webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .card .yr{margin:1px 2px 0;font-size:12px;color:var(--muted)}
 body[data-size=s] .card .yr,body[data-size=s] .plot{display:none}
+.c-body{min-width:0}
+.c-badge,.c-desc,.c-meta{display:none}
+
+/* Cards view: borderless editorial shelf, multiple per row */
+body[data-size=cards] .grid,body[data-size=cards][data-view=all] .groups{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 26px}
+body[data-size=cards] .card{display:grid;grid-template-columns:100px minmax(0,1fr);grid-template-rows:1fr auto;gap:0 14px;padding:15px 0;
+border-bottom:1px solid var(--sep);contain-intrinsic-block-size:auto 181px}
+body[data-size=cards] .card::before{display:none}
+body[data-size=cards] .card:hover .pic{transform:none}
+body[data-size=cards] .card:hover h4{color:var(--accent)}
+body[data-size=cards] .pic{grid-row:1/3;width:100px;border-radius:8px;box-shadow:0 12px 24px -12px rgba(0,0,0,.95)}
+body[data-size=cards] .pic .badge,body[data-size=cards] .pic .plot{display:none}
+body[data-size=cards] .card.watch .pic::after{right:7px;width:14px;height:21px}
+body[data-size=cards] .c-body{grid-column:2;grid-row:1;display:flex;flex-direction:column;padding-top:1px}
+body[data-size=cards] .c-head{display:flex;align-items:center;gap:6px;min-width:0}
+body[data-size=cards] .card h4{margin:0;font-size:14.5px;line-height:1.25;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+transition:color .15s}
+body[data-size=cards] .c-badge{display:inline-flex;align-items:center;flex:none;font-size:10px;font-weight:700;padding:1.5px 6px;border-radius:999px;
+background:var(--warn);color:#1a0d0a;line-height:1.3}
+body[data-size=cards] .c-badge.tv{background:var(--accent);color:var(--accent-ink)}
+body[data-size=cards] .c-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:12px;color:var(--muted)}
+body[data-size=cards] .card .yr{margin:0;font-size:12px}
+body[data-size=cards] .c-desc{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:7px 0 0;
+font-size:12px;line-height:1.45;color:#b5b3ac}
+body[data-size=cards] .c-meta{grid-column:2;grid-row:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:8px;align-self:end}
+body[data-size=cards] .c-meta:empty{display:none}
+body[data-size=cards] .c-genres{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+body[data-size=cards] .c-pill{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.01em}
+body[data-size=cards] .c-pill+.c-pill::before{content:"·";margin-right:6px;opacity:.55}
+body[data-size=cards] .c-qual-col{margin-left:auto;font:500 10.5px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+body[data-size=cards] .card[data-kind=tv] .c-qual-col,body[data-size=cards] .c-yr-col{display:none}
+
+/* List view: compact scannable rows */
+body[data-size=list] .grid,body[data-size=list][data-view=all] .groups{grid-template-columns:minmax(0,1fr);gap:0}
+body[data-size=list] .card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:14px;padding:8px 10px;
+border-radius:8px;border-top:1px solid var(--sep);contain-intrinsic-block-size:auto 88px;transition:background-color .12s}
+body[data-size=list] .card:first-child{border-top-color:transparent}
+body[data-size=list] .card::before{display:none}
+body[data-size=list] .card:hover{background:var(--panel);border-top-color:transparent}
+body[data-size=list] .card:hover+.card{border-top-color:transparent}
+body[data-size=list] .card:hover .pic{transform:none}
+body[data-size=list] .pic{width:48px;border-radius:6px;box-shadow:none}
+body[data-size=list] .pic .ph{padding:3px;font-size:9px}
+body[data-size=list] .pic .badge,body[data-size=list] .pic .plot,body[data-size=list] .card.watch .pic::after{display:none}
+body[data-size=list] .c-body{min-width:0}
+body[data-size=list] .c-head{display:flex;align-items:center;gap:7px;min-width:0}
+body[data-size=list] .card.watch .c-head::after{content:"";flex:none;width:9px;height:13px;background:var(--accent);
+clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+body[data-size=list] .card h4{margin:0;font-size:14px;line-height:1.25;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-size=list] .c-badge{display:inline-flex;align-items:center;flex:none;font-size:10px;font-weight:700;padding:1.5px 6px;border-radius:999px;
+background:var(--warn);color:#1a0d0a;line-height:1.3}
+body[data-size=list] .c-badge.tv{background:var(--accent);color:var(--accent-ink)}
+body[data-size=list] .c-sub{display:none}
+body[data-size=list] .c-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:3px 0 0;
+font-size:12px;line-height:1.4;color:var(--muted)}
+body[data-size=list] .c-meta{display:flex;align-items:center;gap:10px;flex:none;font-variant-numeric:tabular-nums}
+body[data-size=list] .c-genres{display:inline-flex;gap:4px}
+body[data-size=list] .c-pill{font-size:10.5px;font-weight:600;padding:1.5px 7px;border-radius:999px;background:rgba(255,255,255,.06);color:#cfcdc6}
+body[data-size=list] .c-yr-col{font:500 11.5px var(--mono);color:#cfcdc6;min-width:36px;text-align:right}
+body[data-size=list] .c-qual-col{font:500 11px var(--mono);padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.05);
+color:var(--muted);min-width:48px;text-align:center}
 #none{padding:80px 0;text-align:center;color:var(--muted)}
 
 .scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
@@ -186,11 +249,12 @@ overscroll-behavior:contain;padding:env(safe-area-inset-top,0px) env(safe-area-i
 transform:translateX(100%);visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s .25s;overflow-y:auto}
 body.detail .scrim{opacity:1;pointer-events:auto}
 body.detail .drawer{transform:none;visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
-.d-hero{position:relative;padding:22px 22px 0;display:grid;grid-template-columns:190px 1fr;gap:18px;align-items:end;overflow:hidden}
-.d-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(28px) saturate(1.2);opacity:.35;transform:scale(1.2)}
-.d-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,#141417)}
+.d-hero{position:relative;isolation:isolate;padding:22px 22px 26px;display:grid;grid-template-columns:190px 1fr;gap:18px;align-items:end;overflow:hidden}
+.d-bg{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;filter:blur(28px) saturate(1.2);opacity:.35;transform:scale(1.2);pointer-events:none}
+.d-hero::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+background:linear-gradient(to bottom,rgba(20,20,23,0) 0%,rgba(20,20,23,.12) 38%,rgba(20,20,23,.58) 70%,rgba(20,20,23,.92) 88%,#141417 98%)}
 .d-hero img,.d-hero .ph{position:relative;display:block;width:190px;height:auto;aspect-ratio:2/3;border-radius:8px;object-fit:cover;box-shadow:0 14px 30px -10px #000}
-.d-poster{position:relative;padding:0;border:0;background:none;border-radius:8px;cursor:zoom-in;transition:transform .15s}
+.d-poster{position:relative;z-index:2;padding:0;border:0;background:none;border-radius:8px;cursor:zoom-in;transition:transform .15s}
 .d-poster:hover{transform:translateY(-2px)}
 .d-poster:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .zoom{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.88);cursor:zoom-out;
@@ -199,8 +263,8 @@ opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 .zoom img{max-width:100%;max-height:100%;width:auto;height:min(90vh,calc((100vw - 48px)*1.5));aspect-ratio:2/3;object-fit:contain;
 border-radius:10px;box-shadow:0 30px 80px -20px #000;transform:scale(.96);transition:transform .2s}
 .zoom.on img{transform:none}
-.d-hero .ph{display:grid;place-items:center;background:var(--panel);color:var(--muted);font-size:12px;text-align:center;padding:8px}
-.d-hero>div:not(.d-bg){position:relative;min-width:0}
+.d-hero .ph{z-index:2;display:grid;place-items:center;background:var(--panel);color:var(--muted);font-size:12px;text-align:center;padding:8px}
+.d-hero>div:not(.d-bg){position:relative;z-index:2;min-width:0}
 .drawer h2{margin:0;font-size:24px;line-height:1.15;font-weight:700;letter-spacing:-.015em;word-break:break-word;text-wrap:balance}
 .d-sub{margin:8px 0 0;color:var(--muted);font-size:13px}
 .d-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -211,7 +275,7 @@ background:rgba(255,255,255,.07);color:#d6d4cd;max-width:100%;overflow:hidden;te
 .d-x{position:absolute;top:12px;right:12px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;
 background:rgba(255,255,255,.08);font-size:16px;transition:background-color .12s}
 .d-x:hover{background:rgba(255,255,255,.16)}
-.d-body{padding:22px}
+.d-body{padding:0 22px 22px}
 .d-plot{margin:0 0 20px;font-size:14.5px;line-height:1.6;color:#d6d4cd}
 .d-plot.none{color:var(--muted)}
 .d-plot code{font:12.5px Consolas,monospace;color:var(--text)}
@@ -324,8 +388,16 @@ transition:background-color .12s,color .12s}
   .bar{position:static;background:none;padding:18px 0 4px;gap:12px}.bar::after{display:none}
   html{scroll-padding-top:calc(var(--top) + 12px)}
   .bar .right{margin-left:0;width:100%;justify-content:space-between}
+  .seg button{padding:5px 9px}
+  .seg button .v-lbl{display:none}
   .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;width:calc(100% + 32px)}.chip{flex:none}
   .grid{gap:16px 12px;--card:104px}body[data-size=l]{--card:150px}body[data-size=s]{--card:84px}
+  body[data-size=cards] .grid,body[data-size=cards][data-view=all] .groups{grid-template-columns:minmax(0,1fr);gap:0}
+  body[data-size=cards] .card{grid-template-columns:84px minmax(0,1fr);padding:12px 0}
+  body[data-size=cards] .pic{width:84px}
+  body[data-size=list] .card{grid-template-columns:44px minmax(0,1fr) auto;gap:12px}
+  body[data-size=list] .pic{width:44px}
+  body[data-size=list] .c-genres,body[data-size=list] .c-qual-col{display:none}
   .d-hero{grid-template-columns:130px 1fr}.d-hero img,.d-hero .ph{width:130px}.d-keys{display:none}
   .d-specs{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 }
@@ -707,8 +779,31 @@ JS = r"""
     $$('.meta dt').forEach(function(dt){if(dt.textContent==='Not matched'&&dt.nextElementSibling)dt.nextElementSibling.textContent=n;});
   }
   function updateOneCard(c,data,overridden){
-    var tv=c.dataset.kind==='tv',pic=$('.pic',c),h4=$('h4',c),yr=$('.yr',c);
+    var tv=c.dataset.kind==='tv',pic=$('.pic',c),h4=$('h4',c),yr=$('.yr',c),
+        head=$('.c-head',c),body=$('.c-body',c),meta=$('.c-meta',c);
     if(overridden)c.dataset.overridden='1';
+    function setBadge(cls,txt){
+      var b=$('.c-badge',c);
+      if(!txt){if(b)b.remove();return;}
+      if(!b&&head){b=document.createElement('span');head.appendChild(b);}
+      if(b){b.className='c-badge'+(cls?' '+cls:'');b.textContent=txt;}
+    }
+    function setDesc(txt){
+      var d=$('.c-desc',c);
+      if(!txt){if(d)d.remove();return;}
+      if(!d&&body){d=document.createElement('p');d.className='c-desc';body.appendChild(d);}
+      if(d)d.textContent=txt;
+    }
+    function setMeta(genres,year){
+      if(!meta)return;
+      var g=$('.c-genres',meta);
+      if(genres&&genres.length){
+        if(!g){g=document.createElement('span');g.className='c-genres';meta.insertBefore(g,meta.firstChild);}
+        g.innerHTML=genres.slice(0,2).map(function(x){return'<span class="c-pill">'+esc(x)+'</span>';}).join('');
+      }else if(g)g.remove();
+      var yc=$('.c-yr-col',meta);
+      if(yc)yc.textContent=year||'\u2014';
+    }
     if(!data){
       c.classList.add('name-only');
       var name=tv?(c.dataset.guess||fileStem(c.dataset.file)):fileStem(c.dataset.file);
@@ -724,6 +819,9 @@ JS = r"""
       }
       if(h4)h4.textContent=name;
       if(yr)yr.textContent=tv?(gy?gy+' · '+(c.dataset.epCount||''):(c.dataset.epCount||'')):(gy||'\u2014');
+      setBadge('',tv?'Series · Not Identified':'Not Identified');
+      setDesc('');
+      setMeta([],gy);
       return;
     }
     c.classList.remove('name-only');
@@ -752,6 +850,9 @@ JS = r"""
     }
     if(h4)h4.textContent=t;
     if(yr)yr.textContent=tv?(y?y+' · '+(c.dataset.epCount||''):(c.dataset.epCount||'')):(y||'\u2014');
+    setBadge(tv?'tv':'',tv?'Series':'');
+    setDesc(short);
+    setMeta(data.genres||[],y);
   }
   function applyCardMatch(rel,kind,data,overridden){
     $$('.card').forEach(function(c){
@@ -999,6 +1100,17 @@ def _poster(src: str, eager: bool) -> str:
     return f'<img src="{escape(src)}" {POSTER_SIZE} loading="{"eager" if eager else "lazy"}" alt="">'
 
 
+def _card_meta(genres: list[str] | None, year: int | None, qual: str = "") -> str:
+    parts = []
+    if genres:
+        pills = "".join(f'<span class="c-pill">{escape(g)}</span>' for g in genres[:2])
+        parts.append(f'<span class="c-genres">{pills}</span>')
+    parts.append(f'<span class="c-yr-col">{year or "—"}</span>')
+    if qual:
+        parts.append(f'<span class="c-qual-col">{escape(qual)}</span>')
+    return f'<div class="c-meta">{"".join(parts)}</div>'
+
+
 def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False, dims: Size | None = None,
           eager: bool = False, overridden: bool = False) -> str:
     parsed = parse_filename(v.path.stem, v.path.parent.name)
@@ -1017,28 +1129,34 @@ def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False, dims
         attrs += f' data-info="{escape(file_info)}"'
     if watch_folder:
         attrs += " data-watch-folder"
+    qual = quality(dims) if dims else ""
     if info is None:
         name = v.path.stem
+        meta = _card_meta(None, year, qual)
         return (f'<article class="card name-only" {attrs}>'
                 f'<button class="pic" type="button" aria-label="{escape(name)}, details">'
                 f'<span class="ph">{escape(name)}</span><span class="badge">Not Identified</span></button>'
-                f'<h4>{escape(name)}</h4><p class="yr">{year or "—"}</p></article>')
+                f'<div class="c-body"><div class="c-head"><h4>{escape(name)}</h4><span class="c-badge">Not Identified</span></div>'
+                f'<div class="c-sub"><p class="yr">{year or "—"}</p></div></div>{meta}</article>')
     if info.imdb_id:
         attrs += f' data-imdb="{escape(info.imdb_id)}"'
     if info.genres:
         attrs += f' data-genres="{escape("|".join(info.genres))}"'
-    plot = ""
+    plot, desc = "", ""
     if info.overview:
         short = _trim(info.overview)
         full = " ".join(info.overview.split())
         if short != full:
             attrs += f' data-plot="{escape(full)}"'
         plot = f'<span class="plot">{escape(short)}</span>'
+        desc = f'<p class="c-desc">{escape(short)}</p>'
     art = _poster(info.poster, eager) if info.poster else f'<span class="ph">{escape(title)}</span>'
     label = f"{title} ({year})" if year else title
+    meta = _card_meta(info.genres, year, qual)
     return (f'<article class="card" {attrs}>'
             f'<button class="pic" type="button" aria-label="{escape(label)}, details">{art}{plot}</button>'
-            f'<h4>{escape(title)}</h4><p class="yr">{year or "—"}</p></article>')
+            f'<div class="c-body"><div class="c-head"><h4>{escape(title)}</h4></div>'
+            f'<div class="c-sub"><p class="yr">{year or "—"}</p></div>{desc}</div>{meta}</article>')
 
 
 def _show_folder(show: Show) -> Path:
@@ -1095,28 +1213,34 @@ def _show_card(show: Show, info: MovieInfo | None, overridden: bool = False) -> 
     if overridden:
         attrs += ' data-overridden="1"'
     yr = f"{year} · {count}" if year else count
+    ep_short = f"{numbered or files} ep{'' if (numbered or files) == 1 else 's'}"
     template = f'<template class="eps">{_episodes_html(show)}</template>'
     if info is None:
+        meta = _card_meta(None, year, ep_short)
         return (f'<article class="card name-only" {attrs}>'
                 f'<button class="pic" type="button" aria-label="{escape(title)}, series, details">'
                 f'<span class="ph">{escape(title)}</span><span class="badge">Series · Not Identified</span></button>'
-                f'<h4>{escape(title)}</h4><p class="yr">{escape(yr)}</p>{template}</article>')
+                f'<div class="c-body"><div class="c-head"><h4>{escape(title)}</h4><span class="c-badge">Series · Not Identified</span></div>'
+                f'<div class="c-sub"><p class="yr">{escape(yr)}</p></div></div>{meta}{template}</article>')
     if info.imdb_id:
         attrs += f' data-imdb="{escape(info.imdb_id)}"'
     if info.genres:
         attrs += f' data-genres="{escape("|".join(info.genres))}"'
-    plot = ""
+    plot, desc = "", ""
     if info.overview:
         short = _trim(info.overview)
         full = " ".join(info.overview.split())
         if short != full:
             attrs += f' data-plot="{escape(full)}"'
         plot = f'<span class="plot">{escape(short)}</span>'
+        desc = f'<p class="c-desc">{escape(short)}</p>'
     art = _poster(info.poster, False) if info.poster else f'<span class="ph">{escape(title)}</span>'
+    meta = _card_meta(info.genres, year, ep_short)
     return (f'<article class="card" {attrs}>'
             f'<button class="pic" type="button" aria-label="{escape(title)}, series, details">{art}'
             f'<span class="badge tv">Series</span>{plot}</button>'
-            f'<h4>{escape(title)}</h4><p class="yr">{escape(yr)}</p>{template}</article>')
+            f'<div class="c-body"><div class="c-head"><h4>{escape(title)}</h4><span class="c-badge tv">Series</span></div>'
+            f'<div class="c-sub"><p class="yr">{escape(yr)}</p></div>{desc}</div>{meta}{template}</article>')
 
 
 def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
@@ -1239,7 +1363,7 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
 <h1 id="title">{all_label}</h1><span class="count" id="count" role="status" aria-live="polite"></span>
 <div class="right">
 <div class="seg" role="group" aria-label="Sort"><button type="button" data-sort="title" aria-pressed="true">A–Z</button><button type="button" data-sort="year" aria-pressed="false">Year</button><button type="button" data-sort="added" aria-pressed="false">Newest</button></div>
-<div class="seg" role="group" aria-label="Poster size"><button type="button" data-size="s" aria-pressed="false">S</button><button type="button" data-size="m" aria-pressed="true">M</button><button type="button" data-size="l" aria-pressed="false">L</button></div>
+<div class="seg" role="group" aria-label="View"><button type="button" data-size="s" aria-pressed="false" title="Small posters">S</button><button type="button" data-size="m" aria-pressed="true" title="Medium posters">M</button><button type="button" data-size="l" aria-pressed="false" title="Large posters">L</button><span class="div" aria-hidden="true"></span><button type="button" data-size="cards" aria-pressed="false" title="Cards view" aria-label="Cards view"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M5.5 2.5v11M8 6h4M8 9h3"/></svg><span class="v-lbl">Cards</span></button><button type="button" data-size="list" aria-pressed="false" title="List view" aria-label="List view"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg><span class="v-lbl">List</span></button></div>
 </div>
 <nav class="chips" id="chips" aria-label="Jump to"></nav>
 </div>

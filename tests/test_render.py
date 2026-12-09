@@ -190,6 +190,28 @@ class RenderTest(unittest.TestCase):
         self.assertIn('data-year="1995"', out)
         self.assertIn('data-added="1700000123"', out)
 
+    def test_view_switcher_and_rich_card_markup(self):
+        f = VideoFile(ROOT / "Crime/Heat (1995).mkv", "Crime/Heat (1995).mkv", 1.0, 2_000_000_000)
+        unmatched = vf("Crime/Obscure Thing (1971).mp4")
+        out = render_page(
+            [Section("Crime", [Group("", [f, unmatched])])],
+            {f.rel: heat(genres=["Crime", "Drama", "Action"]), unmatched.rel: None},
+            ROOT, GEN, sizes={str(f.path): (1920, 800)},
+        )
+        for mode in ("s", "m", "l", "cards", "list"):
+            self.assertIn(f'data-size="{mode}"', out)
+        card = re.search(r'<article class="card"[^>]*data-title="heat".*?</article>', out).group(0)
+        self.assertIn('<p class="c-desc">A heist.</p>', card)
+        self.assertIn('<span class="c-genres"><span class="c-pill">Crime</span><span class="c-pill">Drama</span></span>', card)
+        self.assertNotIn('<span class="c-pill">Action</span>', card)  # capped at 2 genres
+        self.assertIn('<span class="c-qual-col">1080p</span>', card)
+        self.assertNotIn('class="c-size"', card)
+        self.assertIn('<span class="c-yr-col">1995</span>', card)
+        ucard = re.search(r'<article class="card name-only".*?</article>', out).group(0)
+        self.assertIn('<span class="c-badge">Not Identified</span>', ucard)
+        self.assertNotIn('class="c-desc"', ucard)
+        self.assertNotIn('class="c-genres"', ucard)
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -247,6 +269,9 @@ class SeriesRenderTest(unittest.TestCase):
         card = self.card(self.render(), 'data-imdb="tt9561862"')
         self.assertIn('data-kind="tv"', card)
         self.assertIn('<span class="badge tv">Series</span>', card)
+        self.assertIn('<span class="c-badge tv">Series</span>', card)
+        self.assertIn('<p class="c-desc">Shorts.</p>', card)
+        self.assertIn('<span class="c-qual-col">2 eps</span>', card)
         self.assertIn('src="library_cache/posters/tv-86831.jpg"', card)
         self.assertIn('<p class="yr">2019 · 2 episodes</p>', card)
         self.assertIn('data-added="1700000500"', card)
