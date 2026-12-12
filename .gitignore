@@ -6,3 +6,8 @@ build/
 .build-cache/
 .taste-skill/
 mockups/shots/
+
+# AI Skills
+.claude
+.agents
+skills-lock.json

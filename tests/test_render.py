@@ -184,6 +184,30 @@ class RenderTest(unittest.TestCase):
                     (vf("Crime/Alien (1979).mp4"), heat(title="Alien"))])
         self.assertLess(out.index('data-title="alien"'), out.index('data-title="the godfather"'))
 
+    def test_card_order_runs_across_sub_folders(self):
+        # The All view flows a section's sub-folders into one grid, so order counts per section.
+        a, b, c = vf("Crime/80s/Alien.mkv"), vf("Crime/80s/Heat.mkv"), vf("Crime/90s/Brazil.mkv")
+        d = vf("War/Dunkirk.mkv")
+        files = [(a, heat(title="Alien")), (b, heat(title="Heat")), (c, heat(title="Brazil")), (d, heat(title="Dunkirk"))]
+        out = page(files, [Section("Crime", [Group("80s", [b, a]), Group("90s", [c])]), Section("War", [Group("", [d])])])
+        self.assertEqual(re.findall(r'style="order:(\d+)" data-title="(\w+)"', out),
+                         [("0", "alien"), ("2", "heat"), ("1", "brazil"), ("0", "dunkirk")])
+
+    def test_jump_chips_are_in_the_page(self):
+        sections, files = [], []
+        for n in range(1, 11):  # section n has n films, so the two smallest go behind "+2 More"
+            fs = [vf(f"G&{n}/Film {i}.mkv") for i in range(n)]
+            files += [(f, heat()) for f in fs]
+            sections.append(Section(f"G&{n}", [Group("", fs)]))
+        nav = re.search(r'<nav class="chips".*?</nav>', page(files, sections)).group(0)
+        self.assertEqual(nav.count('class="chip extra"'), 2)
+        self.assertIn('<a class="chip extra" href="#sec-2">G&amp;2<span>2</span></a>', nav)
+        self.assertIn('<a class="chip" href="#sec-3">G&amp;3<span>3</span></a>', nav)
+        self.assertIn('aria-expanded="false">+2 More</button>', nav)
+        few = re.search(r'<nav class="chips".*?</nav>', page(files[:3], sections[:2])).group(0)
+        self.assertNotIn("extra", few)
+        self.assertNotIn("<button", few)
+
     def test_data_attributes(self):
         out = page([(vf("Crime/Heat (1995).mp4", 1700000123.7), heat())])
         self.assertIn('data-title="heat"', out)

@@ -17,6 +17,7 @@ from mlib.tmdb import MovieInfo
 
 PLOT_LIMIT = 200
 RECENT = 50
+CHIPS = 8  # jump chips shown before "+N More"
 EAGER = 12  # first posters on screen load at once; the rest lazily
 POSTER_SIZE = 'width="342" height="513"'  # TMDb w342, 2:3
 
@@ -453,7 +454,6 @@ JS = r"""
     $$('#lib .section').forEach(function(s){$$('.card',s).sort(cmp).forEach(function(c,i){c.style.order=i;});});
     if(isList()&&view!=='recent')$$('.grid',listGrid).forEach(function(g){sortGrid(g,sortBy)});
   }
-  doSort();
 
   // ---------- views: all, one genre, to watch, recently added, not identified ----------
   function isGenre(v){return /^g-\d+$/.test(v);}
@@ -558,7 +558,8 @@ JS = r"""
   q.addEventListener('input',filter);
 
   // ---------- jump chips: the biggest few, the rest behind "+N more" ----------
-  var CHIPS=8,chipsOpen=store('chipsOpen')==='1';
+  // The page ships with the All view's chips already in place (_chips in render.py): keep the markup the same.
+  var chipsOpen=store('chipsOpen')==='1';
   function renderChips(list){
     var top={};list.slice().sort(function(a,b){return b.n-a.n}).slice(0,CHIPS).forEach(function(c){top[c.id]=1});
     var extra=list.length>CHIPS?list.length-CHIPS:0;
@@ -581,7 +582,8 @@ JS = r"""
   function setSort(m){var b=$('button[data-sort="'+m+'"]');if(!b)return;sortBy=m;press(b);doSort();}
   $$('[data-sort]').forEach(function(b){b.addEventListener('click',function(){
     setSort(b.dataset.sort);store('filmlib-sort',sortBy);writeHash();});});
-  setSort(store('filmlib-sort')||'title');
+  // The page is built in title order (card order included), so only another remembered sort needs work here.
+  var savedSort=store('filmlib-sort');if(savedSort&&savedSort!=='title')setSort(savedSort);
   function setSize(s){var b=$('button[data-size="'+s+'"]');if(!b)return;document.body.dataset.size=s;press(b);}
   $$('button[data-size]').forEach(function(b){b.addEventListener('click',function(){setSize(b.dataset.size);store('filmlib-size',b.dataset.size);});});
   setSize(store('filmlib-size')||'m');
@@ -1077,6 +1079,16 @@ def _label(name: str) -> str:
     return name[1:-1] if name.startswith("[") and name.endswith("]") else name
 
 
+def _chips(entries: list[tuple[str, str, int]]) -> str:
+    """Jump chips for the All view, so the grid doesn't move down when the script runs.
+    Same markup as renderChips() in JS. `entries`: (section id, escaped name, count)."""
+    top = {e[0] for e in sorted(entries, key=lambda e: -e[2])[:CHIPS]}
+    extra = len(entries) - CHIPS
+    more = f'<button type="button" class="chip more" aria-expanded="false">+{extra} More</button>' if extra > 0 else ""
+    return "".join(f'<a class="chip{"" if i in top else " extra"}" href="#{i}">{name}<span>{n}</span></a>'
+                   for i, name, n in entries) + more
+
+
 def _title_year(v: VideoFile, info: MovieInfo | None) -> tuple[str, int | None]:
     if info:
         return info.title, info.year
@@ -1112,11 +1124,12 @@ def _card_meta(genres: list[str] | None, year: int | None, qual: str = "") -> st
 
 
 def _card(v: VideoFile, info: MovieInfo | None, watch_folder: bool = False, dims: Size | None = None,
-          eager: bool = False, overridden: bool = False) -> str:
+          eager: bool = False, overridden: bool = False, order: int = 0) -> str:
+    """`order`: place in the All view, which flows a section's sub-folders into one grid."""
     parsed = parse_filename(v.path.stem, v.path.parent.name)
     title, year = (info.title, info.year) if info else (parsed.titles[0], parsed.year)
     search = f"{title} {v.path.stem}".lower()
-    attrs = (f'data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(v.mtime)}" '
+    attrs = (f'style="order:{order}" data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(v.mtime)}" '
              f'data-search="{escape(search)}" data-file="{escape(str(v.path))}" data-open="{escape(link(v.path))}" '
              f'data-play="{escape(play_link(v.path))}" data-rel="{escape(v.rel)}" '
              f'data-guess="{escape(parsed.titles[0])}"')
@@ -1189,7 +1202,7 @@ def _episodes_html(show: Show) -> str:
     return "".join(out)
 
 
-def _show_card(show: Show, info: MovieInfo | None, overridden: bool = False) -> str:
+def _show_card(show: Show, info: MovieInfo | None, overridden: bool = False, order: int = 0) -> str:
     title, year = (info.title, info.year) if info else (show.name, show.year)
     folder = _show_folder(show)
     files = len(show.episodes)
@@ -1204,7 +1217,7 @@ def _show_card(show: Show, info: MovieInfo | None, overridden: bool = False) -> 
     search = " ".join([title, show.name, *show.folders]).lower()
     added = max(e.file.mtime for e in show.episodes)
     count = f"{numbered or files} episode{'s' if (numbered or files) != 1 else ''}"
-    attrs = (f'data-kind="tv" data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(added)}" '
+    attrs = (f'style="order:{order}" data-kind="tv" data-title="{escape(title.lower())}" data-year="{year or ""}" data-added="{int(added)}" '
              f'data-search="{escape(search)}" data-file="{escape(str(folder))}" data-open="{escape(link(folder))}" '
              f'data-sub="{escape(" · ".join(sub))}" data-rel="{escape(show.key)}" '
              f'data-guess="{escape(show.name)}" data-ep-count="{escape(count)}"')
@@ -1260,16 +1273,20 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
     watch_label = escape(_label(watch_section.name)) if watch_section else "To Watch"
     watch_count = sum(len(g.files) for g in watch_section.groups) if watch_section else 0
 
-    genre_links, body = [], []
+    genre_links, body, chips = [], [], []
     seen = 0  # cards so far, for eager-loading the first posters
     for n, s in enumerate(sections, 1):
         count = sum(len(g.files) for g in s.groups)
         in_watch = s is watch_section
         sub_links, groups = [], []
-        for m, g in enumerate(s.groups, 1):
-            ordered = sorted(g.files, key=lambda v: _title_year(v, infos.get(v.rel))[0].lower())
+        by_title = [sorted(g.files, key=lambda v: _title_year(v, infos.get(v.rel))[0].lower()) for g in s.groups]
+        # Keyed by path: the same rel can exist on two drives.
+        order = {v.path: i for i, v in enumerate(sorted((v for files in by_title for v in files),
+                                                        key=lambda v: _title_year(v, infos.get(v.rel))[0].lower()))}
+        for m, (g, ordered) in enumerate(zip(s.groups, by_title), 1):
             cards = "".join(_card(v, infos.get(v.rel), in_watch, sizes.get(str(v.path)), seen + i < EAGER,
-                                  (k := find_override(v.rel, overrides)) is not None and not isinstance(overrides[k], TvId))
+                                  (k := find_override(v.rel, overrides)) is not None and not isinstance(overrides[k], TvId),
+                                  order[v.path])
                             for i, v in enumerate(ordered))
             seen += len(ordered)
             if g.heading:
@@ -1283,6 +1300,7 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
         name = escape(_label(s.name))
         if not in_watch:
             genre_links.append(f'<li><a href="#sec-{n}">{name} <span>{count}</span></a>{sub}</li>')
+        chips.append((f"sec-{n}", name, count))
         body.append(f'<section class="section" id="sec-{n}"><h2>{name} <span>{count}</span></h2>'
                     f'<div class="groups">{"".join(groups)}</div></section>')
 
@@ -1291,8 +1309,10 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
         n = len(sections) + 1
         ordered = sorted(shows, key=lambda sh: (show_infos.get(sh.key).title if show_infos.get(sh.key)
                                                 else sh.name).lower())
-        cards = "".join(_show_card(sh, show_infos.get(sh.key), show_override(sh, overrides)[0]) for sh in ordered)
+        cards = "".join(_show_card(sh, show_infos.get(sh.key), show_override(sh, overrides)[0], i)
+                        for i, sh in enumerate(ordered))
         series_link = f'<h2 class="sh">Series</h2><ul><li><a href="#sec-{n}">All Series <span>{len(shows)}</span></a></li></ul>'
+        chips.append((f"sec-{n}", "Series", len(shows)))
         body.append(f'<section class="section" id="sec-{n}"><h2>Series <span>{len(shows)}</span></h2>'
                     f'<div class="groups"><div class="group"><div class="grid">{cards}</div></div></div></section>')
 
@@ -1365,7 +1385,7 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
 <div class="seg" role="group" aria-label="Sort"><button type="button" data-sort="title" aria-pressed="true">A–Z</button><button type="button" data-sort="year" aria-pressed="false">Year</button><button type="button" data-sort="added" aria-pressed="false">Newest</button></div>
 <div class="seg" role="group" aria-label="View"><button type="button" data-size="s" aria-pressed="false" title="Small posters">S</button><button type="button" data-size="m" aria-pressed="true" title="Medium posters">M</button><button type="button" data-size="l" aria-pressed="false" title="Large posters">L</button><span class="div" aria-hidden="true"></span><button type="button" data-size="cards" aria-pressed="false" title="Cards view" aria-label="Cards view"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M5.5 2.5v11M8 6h4M8 9h3"/></svg><span class="v-lbl">Cards</span></button><button type="button" data-size="list" aria-pressed="false" title="List view" aria-label="List view"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg><span class="v-lbl">List</span></button></div>
 </div>
-<nav class="chips" id="chips" aria-label="Jump to"></nav>
+<nav class="chips" id="chips" aria-label="Jump to">{_chips(chips)}</nav>
 </div>
 <div id="lib">{"".join(body)}</div>
 <section id="list" class="hidden"></section>
@@ -1379,7 +1399,7 @@ def render_page(sections: list[Section], infos: dict[str, MovieInfo | None],
 <script src="library_cache/watchlist.js"></script>
 <script src="library_cache/tmdb.js"></script>
 <script src="library_cache/matches.js"></script>
-<script>var RECENT={RECENT},ALL="{all_label}",NOUN={noun};{JS}</script>
+<script>var RECENT={RECENT},CHIPS={CHIPS},ALL="{all_label}",NOUN={noun};{JS}</script>
 </body>
 </html>
 """
